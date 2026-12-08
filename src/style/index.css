@@ -1,10 +1,11 @@
-/* The stylesheet the remote injects into the host page. Utilities only —
-   the theme is imported as a REFERENCE, so `bg-gray-50` compiles to
-   `var(--color-gray-50)` and resolves against the host's own tokens at
-   runtime instead of redeclaring them (a second `:root` theme would win
-   over the host's, font and all), and no preflight: the host already
-   applies one, and a second reset restyles the page around the chart.
-   In-tree dev strips these imports and the host's Tailwind generates the
-   plugin's classes itself. */
+/* The stylesheet the remote injects into the CARE page: utilities only.
+   The Tailwind theme and CareUI's token map are REFERENCES (./careui.css), so
+   utilities resolve against CARE's own tokens at run time. No preflight and
+   no `:root` theme: CARE already provides both. At build time every selector
+   is scoped to `.care-dental-fe` (scripts/postcss-scope-plugin.ts).
+   In-tree dev (care_fe/apps/) strips the `tailwindcss` imports and CARE's
+   Tailwind generates the plug's classes itself. */
 @import "tailwindcss/theme.css" layer(theme) theme(reference);
 @import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "./careui.css";

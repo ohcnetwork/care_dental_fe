@@ -67,7 +67,8 @@ export function Harness() {
         },
       ]),
     );
-  const rows: GroupInputProps["rows"] = responses.map((saved) => ({
+  const rows: GroupInputProps["rows"] = responses.map((saved, index) => ({
+    key: index,
     fields: fieldsFor(saved),
     onChange: (updates) =>
       setResponses((current) =>

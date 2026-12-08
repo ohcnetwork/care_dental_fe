@@ -40,8 +40,10 @@ function fieldsFor(tooth?: string, type?: string): GroupInputProps["fields"] {
 }
 function harness(initial: [string, string?][]) {
   let rows: GroupRow[] = [];
+  let nextKey = 0;
   const addRow = (updates: Updates = {}) => {
     const row: GroupRow = {
+      key: nextKey++,
       fields: fieldsFor(),
       onChange: (patches) => {
         for (const [key, patch] of Object.entries(patches)) {

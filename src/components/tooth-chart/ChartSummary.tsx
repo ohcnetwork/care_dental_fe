@@ -1,11 +1,14 @@
 import { X } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
-import { cn } from "@/lib/cn";
 import { summarize, type ToothChartEntry } from "@/lib/chart";
 import { UNKNOWN_MARKER, markerById } from "@/lib/markers";
 import { formatToothNumber, toothByFdi, type Numbering } from "@/lib/teeth";
+import { cn } from "@/lib/utils";
 
 interface ChartSummaryProps {
   entries: readonly ToothChartEntry[];
@@ -16,8 +19,6 @@ interface ChartSummaryProps {
   onRemoveMark: (tooth: string, mark: string) => void;
   onRemoveTooth: (tooth: string) => void;
 }
-
-const PRIMARY_600 = "var(--color-primary-600, #16a34a)";
 
 /**
  * The chart read out as text: one line per finding in legend order, each
@@ -40,7 +41,7 @@ export function ChartSummary({
 
   if (groups.length === 0) {
     return (
-      <p className="text-xs text-gray-500">
+      <p className="text-muted-foreground text-xs">
         {readOnly ? "—" : t("no_teeth_marked")}
       </p>
     );
@@ -58,14 +59,17 @@ export function ChartSummary({
             key={group.mark ?? "__selected"}
             className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
           >
-            <span className="inline-flex min-w-24 items-center gap-1.5 font-medium text-gray-700">
+            <span className="text-foreground inline-flex min-w-24 items-center gap-1.5 font-medium">
               <span
                 aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: marker?.stroke ?? PRIMARY_600 }}
+                className={cn(
+                  "size-2.5 shrink-0 rounded-full",
+                  !marker && "bg-primary-600",
+                )}
+                style={marker && { backgroundColor: marker.stroke }}
               />
               {label}
-              <span className="font-normal text-gray-400">
+              <span className="text-muted-foreground font-normal">
                 {t("teeth_count", { count: group.teeth.length })}
               </span>
             </span>
@@ -78,33 +82,38 @@ export function ChartSummary({
                   ? t("remove_mark_from_tooth", { mark: label, tooth: number })
                   : t("remove_tooth", { tooth: number });
                 return (
-                  <span
+                  <Badge
                     key={code}
+                    variant="outline"
+                    size="sm"
                     title={toothName(tooth)}
                     onPointerEnter={() => onHover(code)}
                     onPointerLeave={() => onHover(null)}
                     className={cn(
-                      "inline-flex h-6 items-center gap-0.5 rounded-md border bg-white pl-1.5 font-medium text-gray-800 tabular-nums",
-                      readOnly ? "pr-1.5" : "pr-0.5",
+                      "bg-background h-6 gap-0.5 overflow-visible ps-1.5 tabular-nums",
+                      readOnly ? "pe-1.5" : "pe-0.5",
+                      !marker && "border-primary-600",
                     )}
-                    style={{ borderColor: marker?.stroke ?? PRIMARY_600 }}
+                    style={marker && { borderColor: marker.stroke }}
                   >
                     {number}
                     {!readOnly && isEditable(code) && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon-xs"
                         aria-label={removeLabel}
                         onClick={() =>
                           group.mark
                             ? onRemoveMark(code, group.mark)
                             : onRemoveTooth(code)
                         }
-                        className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:outline-none"
+                        className="text-muted-foreground size-5"
                       >
                         <X aria-hidden="true" className="size-3" />
-                      </button>
+                      </Button>
                     )}
-                  </span>
+                  </Badge>
                 );
               })}
             </span>

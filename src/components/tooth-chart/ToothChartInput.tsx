@@ -1,10 +1,10 @@
 import { Eraser } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import "@/style/index.css";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 import { useTranslation } from "@/hooks/useTranslation";
-import { cn } from "@/lib/cn";
 import {
   inferDentition,
   removeMark,
@@ -20,7 +20,10 @@ import {
   updateChartRows,
   toothIsEditable,
 } from "@/lib/group";
+import { PLUG_ROOT_CLASS } from "@/lib/plug-root";
 import type { Numbering } from "@/lib/teeth";
+import { cn } from "@/lib/utils";
+import "@/style/index.css";
 import type { GroupInputProps } from "@/types/host";
 
 import { BrushBar } from "./BrushBar";
@@ -115,14 +118,12 @@ export default function ToothChartInput({
   );
 
   return (
-    // `care-dental-fe` is the scope the production stylesheet is nested
-    // under (vite.config.ts) — every element the chart renders lives below
-    // this root, so the plugin's utilities can never touch the host page.
-    <div
-      className={cn(
-        "care-dental-fe space-y-3 rounded-lg border border-gray-200 bg-white",
-        readOnly ? "p-2" : "p-3",
-      )}
+    // `PLUG_ROOT_CLASS` is the scope the production stylesheet is nested
+    // under (scripts/postcss-scope-plugin.ts) — every element the chart
+    // renders lives below this root, so the plugin's utilities can never
+    // touch the host page.
+    <Card
+      className={cn(PLUG_ROOT_CLASS, "space-y-3", readOnly ? "p-2" : "p-3")}
     >
       {readOnly ? (
         <div className="flex justify-end">{numberingControl}</div>
@@ -142,8 +143,10 @@ export default function ToothChartInput({
             />
             {numberingControl}
             {entries.length > 0 && (
-              <button
+              <Button
                 type="button"
+                variant={confirmClear ? "destructive" : "outline"}
+                size="xs"
                 onClick={() => {
                   if (!confirmClear) {
                     setConfirmClear(true);
@@ -153,24 +156,24 @@ export default function ToothChartInput({
                   commit([]);
                 }}
                 onBlur={() => setConfirmClear(false)}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:outline-none",
-                  confirmClear
-                    ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100"
-                    : "border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900",
-                )}
+                className="h-7 px-2"
               >
                 <Eraser aria-hidden="true" className="size-3.5" />
                 {confirmClear
                   ? `${t("clear_all")} · ${t("teeth_count", { count: entries.length })}?`
                   : t("clear_all")}
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
 
-      <div className={cn("rounded-md bg-gray-50", readOnly && "bg-gray-50/60")}>
+      <div
+        className={cn(
+          "bg-muted-background rounded-md",
+          readOnly && "bg-muted-background/60",
+        )}
+      >
         <ToothChart
           entries={entries}
           teeth={teeth}
@@ -195,6 +198,6 @@ export default function ToothChartInput({
         onRemoveMark={(tooth, mark) => commit(removeMark(entries, tooth, mark))}
         onRemoveTooth={(tooth) => commit(removeTooth(entries, tooth))}
       />
-    </div>
+    </Card>
   );
 }

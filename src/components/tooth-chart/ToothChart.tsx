@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
-import { cn } from "@/lib/cn";
 import {
   applyBrush,
   applyBrushToMany,
@@ -14,6 +15,7 @@ import {
   type ToothChartEntry,
 } from "@/lib/chart";
 import { CHART_ROWS, type Numbering, type Tooth } from "@/lib/teeth";
+import { cn } from "@/lib/utils";
 
 import { ToothButton } from "./ToothButton";
 
@@ -251,11 +253,13 @@ export function ToothChart({
     const covered = brushCovers(entriesRef.current, codes, brush);
     const name = quadrantName(sample);
     if (readOnly || codes.length === 0) {
-      return <span className="text-[11px] text-gray-400">{name}</span>;
+      return <span className="text-muted-foreground text-[11px]">{name}</span>;
     }
     return (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="xs"
         aria-label={t(covered ? "unselect_quadrant" : "select_quadrant", {
           quadrant: name.toLowerCase(),
         })}
@@ -272,10 +276,10 @@ export function ToothChart({
             ),
           )
         }
-        className="rounded text-[11px] font-medium text-gray-500 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:outline-none"
+        className="text-muted-foreground h-auto px-1 py-0.5 text-[11px] font-medium tracking-normal"
       >
         {name}
-      </button>
+      </Button>
     );
   };
 
@@ -298,7 +302,7 @@ export function ToothChart({
     >
       <div className="overflow-x-auto">
         <div className="min-w-fit space-y-1 px-1 py-2">
-          <div className="flex justify-between px-1 text-[10px] font-medium tracking-wide text-gray-400 uppercase">
+          <div className="text-muted-foreground flex justify-between px-1 text-[10px] font-medium tracking-wide uppercase">
             <span>{t("patient_right")}</span>
             <span>{t("patient_left")}</span>
           </div>
@@ -339,7 +343,7 @@ export function ToothChart({
                         {index === midpoint && (
                           <span
                             aria-hidden="true"
-                            className="mx-0.5 h-8 w-px shrink-0 border-l border-dashed border-gray-300"
+                            className="border-strong-border mx-0.5 h-8 w-px shrink-0 border-l border-dashed"
                           />
                         )}
                         <ToothButton
@@ -375,7 +379,7 @@ export function ToothChart({
       </div>
       <p
         aria-live="polite"
-        className="min-h-4 truncate px-1 text-xs text-gray-500"
+        className="text-muted-foreground min-h-4 truncate px-1 text-xs"
       >
         {caption}
       </p>

@@ -1,9 +1,9 @@
 import { memo } from "react";
 
-import { cn } from "@/lib/cn";
 import type { ToothChartEntry } from "@/lib/chart";
 import { UNKNOWN_MARKER, markerById } from "@/lib/markers";
 import { formatToothNumber, type Numbering, type Tooth } from "@/lib/teeth";
+import { cn } from "@/lib/utils";
 
 import { ToothGlyph } from "./ToothGlyph";
 
@@ -52,7 +52,7 @@ export const ToothButton = memo(function ToothButton({
     <span
       className={cn(
         "text-[11px] leading-none tabular-nums",
-        entry ? "font-semibold text-gray-800" : "text-gray-500",
+        entry ? "text-foreground font-semibold" : "text-muted-foreground",
       )}
     >
       {formatToothNumber(tooth, numbering)}
@@ -69,7 +69,7 @@ export const ToothButton = memo(function ToothButton({
       tabIndex={tabStop ? 0 : -1}
       title={label}
       className={cn(
-        "flex w-(--tooth-size) shrink-0 touch-manipulation flex-col items-center gap-0.5 rounded-md p-0.5 select-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:ring-offset-1 focus-visible:outline-none",
+        "focus-visible:ring-ring focus-visible:ring-offset-background flex w-(--tooth-size) shrink-0 touch-manipulation flex-col items-center gap-0.5 rounded-md p-0.5 select-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none",
         readOnly ? "cursor-default" : "cursor-pointer",
       )}
       style={{ transform: `translateY(${archOffset}px)` }}

@@ -10,6 +10,14 @@ needs **no plugin-specific backend**.
 
 ![Dental chart question in the CARE fill page](docs/chart.png)
 
+## CARE compatibility
+
+| Branch     | CARE versions |
+| ---------- | ------------- |
+| `care-3.1` | 3.1 and later |
+
+This plugin follows CARE's [compatibility-branch model](https://openhealthcarenetwork.atlassian.net/wiki/spaces/CareEngineering/pages/19038441/Care+Versioning#Care-Plugin-Versioning). A `care-X.Y` branch names the lowest CARE version it supports, and stays current until a CARE release changes the plugin interface and a new `care-X.Z` branch starts. Releases within a branch use semantic versioning and immutable tags. Deploy the newest branch that does not exceed your CARE version.
+
 ## What it does
 
 - **One registered group**, `care_dental_fe.tooth_chart`, listed as _Dental chart_
@@ -86,14 +94,18 @@ Layout of the source:
   `ChartSummary`.
 - `public/locale/en.json` — the plugin's i18n namespace (`care_dental_fe`); English strings
   are also the in-code defaults, other languages load from `<plugin origin>/locale/<lng>.json`.
-- `src/style/index.css` — the stylesheet the remote injects into the host: Tailwind
-  utilities compiled against the host's theme tokens (`theme(reference)`), no preflight and no
-  `:root` theme of its own. At build time every selector is nested under the root class
-  `.care-dental-fe` (`scopeToPluginRoot` in `vite.config.ts`): the host is a Tailwind app
-  with the same class names, and an unscoped second utility sheet overrides the host's
-  responsive variants (`hidden md:flex`) across the whole page. `src/index.tsx` is the
-  production entry; `index.html` → `src/standalone.tsx` (with `harness.css`) is the dev
-  harness and is not part of the build.
+- `src/style/index.css` — the stylesheet the remote injects into the host (see
+  [Styling](#styling)). `src/index.tsx` is the production entry; `index.html` →
+  `src/standalone.tsx` (with `harness.css`) is the dev harness and is not part of the build.
+
+## Styling
+
+The plugin uses CARE's own UI components and design tokens, so it matches the surrounding page and follows CARE's theme (dark mode, colour-vision and high-contrast modes, and any deployment palette). Only the finding colours of the legend (`src/lib/markers.ts`) stay fixed.
+
+- `src/components/ui/` holds copies of the CareUI components shipped in `care_fe/src/components/ui/`, made with care_fe's `npm run clone-component -- @/components/ui/<name> care_dental_fe`. Do not edit them; re-clone with `--force` to pick up CARE updates. A component that portals (Select, Tooltip, Popover, …) must mount its popup in the plug root (`src/lib/plug-root.ts`), marked as a plugin adaptation, so the scoped stylesheet still reaches it.
+- `src/style/careui.css` maps Tailwind utilities to CARE's tokens as a reference only (`bg-primary` → `var(--primary)`); it declares no token of its own. Copy its blocks again from `care_fe/src/style/careui.css` when CARE's theme changes.
+- The production stylesheet is scoped to `.care-dental-fe` so its utilities cannot restyle CARE. `npm run guard` checks the build: every rule is scoped, no CareUI token is redeclared, and no chunk calls hooks on a bundled React.
+- The standalone harness has no CARE around it, so `src/style/harness.css` declares CARE's tokens (the `:root` and `.dark` blocks of `care_fe/src/style/careui.css`) for `npm run dev` only.
 
 ## Development
 
@@ -116,6 +128,7 @@ the plugin through its own Vite graph with HMR, and loads the locale from
 
 ```bash
 npm run build     # dist/assets/remoteEntry.js + dist/locale/
+npm run guard     # checks the build (see Styling)
 npm run preview   # serves dist/ on :4177
 ```
 

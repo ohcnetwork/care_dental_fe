@@ -1,11 +1,12 @@
 import { Check, MousePointerClick } from "lucide-react";
-import { useRef } from "react";
+
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
-import { cn } from "@/lib/cn";
 import type { Brush } from "@/lib/chart";
 import { MARKERS } from "@/lib/markers";
+import { cn } from "@/lib/utils";
 
 interface BrushBarProps {
   brush: Brush;
@@ -15,14 +16,13 @@ interface BrushBarProps {
 }
 
 /**
- * The legend, as the tool: Select plus one chip per finding. A radiogroup —
- * exactly one brush is active, arrows move between chips, and the chip's
- * swatch is the color the finding paints teeth with.
+ * The legend, as the tool: Select plus one chip per finding. A single-select
+ * toggle group — exactly one brush is active, arrows move between chips, and
+ * the chip's swatch is the color the finding paints teeth with.
  */
 export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
   const { t } = useTranslation();
   const { markerName } = useToothLabel("fdi");
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const options: {
     id: Brush;
     label: string;
@@ -37,51 +37,39 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
       count: counts.get(marker.id),
     })),
   ];
-  const selectedIndex = Math.max(
-    options.findIndex((option) => option.id === brush),
-    0,
-  );
 
+  // The group moves focus on arrows; the brush follows it.
   const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
     const delta = event.key === "ArrowRight" ? 1 : -1;
-    const next = (index + delta + options.length) % options.length;
-    onChange(options[next].id);
-    refs.current[next]?.focus();
+    onChange(options[(index + delta + options.length) % options.length].id);
   };
 
   return (
-    <div
-      role="radiogroup"
+    <ToggleGroup
       aria-label={t("brush_hint")}
-      className="flex flex-wrap items-center gap-1.5"
+      value={[brush]}
+      onValueChange={(values) => {
+        // Pressing the active chip again must not clear the brush.
+        const next = options.find((option) => option.id === values[0]);
+        if (next) onChange(next.id);
+      }}
+      spacing={1.5}
+      className="flex-wrap"
     >
       {options.map((option, index) => {
         const active = option.id === brush;
         return (
-          <button
+          <ToggleGroupItem
             key={option.id}
-            ref={(element) => {
-              refs.current[index] = element;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={index === selectedIndex ? 0 : -1}
-            onClick={() => onChange(option.id)}
+            value={option.id}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:ring-offset-1 focus-visible:outline-none",
-              active
-                ? "border-gray-900 bg-gray-900 text-white"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50",
-            )}
+            className="border-border text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary data-pressed:bg-primary/10 h-8 gap-1.5 rounded-full border px-2.5 text-xs"
           >
             {option.swatch ? (
               <span
                 aria-hidden="true"
-                className="size-2.5 rounded-full ring-1 ring-white/60"
+                className="ring-background/60 size-2.5 rounded-full ring-1"
                 style={{ backgroundColor: option.swatch }}
               />
             ) : (
@@ -92,16 +80,16 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
               <span
                 className={cn(
                   "rounded-full px-1.5 text-[10px] tabular-nums",
-                  active ? "bg-white/20" : "bg-gray-100 text-gray-600",
+                  active ? "bg-primary/15" : "bg-muted text-muted-foreground",
                 )}
               >
                 {option.count}
               </span>
             ) : null}
             {active && <Check aria-hidden="true" className="size-3" />}
-          </button>
+          </ToggleGroupItem>
         );
       })}
-    </div>
+    </ToggleGroup>
   );
 }
