@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 192 192" role="img" aria-label="Care dental icon">
+  <rect x="8" y="8" width="176" height="176" rx="42" fill="#F2F8F4"/>
+  <rect x="9" y="9" width="174" height="174" rx="41" fill="none" stroke="#D5E8DE" stroke-width="2"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M70 49c-17 0-29 13-29 33 0 17 8 32 15 46 6 12 9 34 19 34 11 0 8-29 21-29s10 29 21 29c10 0 13-22 19-34 7-14 15-29 15-46 0-20-12-33-29-33-11 0-17 6-26 6s-15-6-26-6Z" fill="#FFFFFF" stroke="#176D64" stroke-width="8"/>
+  <path d="M70 74c7-6 15-7 24-3" fill="none" stroke="#B9E3D2" stroke-width="8"/>
+  <path d="M143 38v20M133 48h20" fill="none" stroke="#E18C6E" stroke-width="7"/>
+</g>
+</svg>

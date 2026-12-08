@@ -1,0 +1,14 @@
+{
+  "id": "care_dental_fe",
+  "name": "CARE Dental Chart",
+  "description": "Dental chart (odontogram) question group for CARE questionnaires. Clinicians mark teeth on an interactive chart while filling a form, and the answer is saved on the questionnaire response, so no plugin backend is needed.",
+  "publisher": "ohcnetwork",
+  "license": "MIT",
+  "icon": "https://care-3-1.care-dental-fe.pages.dev/icon.svg",
+  "categories": ["clinical", "dental", "questionnaire"],
+  "frontend": {
+    "url": "https://care-3-1.care-dental-fe.pages.dev/assets/remoteEntry.js",
+    "name": "care_dental_fe",
+    "plug": "care_dental_fe"
+  }
+}
