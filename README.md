@@ -38,4 +38,4 @@ The chart is stored as ordinary CARE questionnaire answers, so no extra server s
 
 ---
 
-For developers: [DEVELOPMENT.md](DEVELOPMENT.md) covers setup, building and styling, and [SCHEMA.md](SCHEMA.md) describes the saved data. Licensed under MIT.
+For developers: [DEVELOPMENT.md](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/DEVELOPMENT.md) covers setup, building and styling, and [SCHEMA.md](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/SCHEMA.md) describes the saved data. Licensed under MIT.
