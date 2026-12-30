@@ -6,36 +6,55 @@ import type {
   RegisteredGroupDefinition,
 } from "../types/host";
 import { PLUGIN_SLUG } from "./constants";
+import { TOOTH_CHART_SCHEMA } from "./group";
 
 export const validateToothChart: NonNullable<
   RegisteredGroupDefinition["validate"]
 > = (question, responses, path) => {
-  const children = (question.questions ?? []).filter((child) =>
-    ["tooth", "type"].some(
-      (key) => child.link_id === `${question.link_id}__${key}`,
-    ),
-  );
+  // Validate the finding before its details, regardless of saved child order.
+  const children = TOOTH_CHART_SCHEMA.flatMap(({ link_id: key }) => {
+    const child = question.questions?.find(
+      (saved) => saved.link_id === `${question.link_id}__${key}`,
+    );
+    return child ? [{ key, child }] : [];
+  });
   const seen = new Set<string>();
   return (responses[question.id]?.sub_results ?? []).flatMap(
     (row, rowIndex) => {
       const errors: QuestionValidationError[] = [];
       const values: Record<string, string> = {};
-      for (const child of children) {
-        const answers =
-          row.find((answer) => answer.question_id === child.id)?.values ?? [];
-        if (!answers.length) continue; // Required fields are checked by CARE.
-        const value = answers[0].value;
-        if (
-          answers.length !== 1 ||
-          typeof value !== "string" ||
-          !child.answer_option?.some((option) => option.value === value)
-        ) {
+      for (const { key, child } of children) {
+        const response = row.find((answer) => answer.question_id === child.id);
+        const report = (message: ErrorKey) =>
           errors.push({
             question_id: child.id,
             response_path: [...path, { questionId: question.id, rowIndex }],
-            error: translate("error_choice"),
+            error: translate(message),
           });
-        } else values[child.link_id.slice(question.link_id.length + 2)] = value;
+        if (
+          key === "tooth" &&
+          response?.note != null &&
+          typeof response.note !== "string"
+        )
+          report("error_text");
+        const answers = response?.values ?? [];
+        if (!answers.length) continue; // Required fields are checked by CARE.
+        const value = answers[0].value;
+        const choice = child.type === "choice";
+        if (
+          answers.length !== 1 ||
+          typeof value !== "string" ||
+          (choice &&
+            !child.answer_option?.some((option) => option.value === value))
+        ) {
+          report(choice ? "error_choice" : "error_text");
+        } else if (
+          key !== "tooth" &&
+          key !== "type" &&
+          values.type !== "crown"
+        ) {
+          report("error_crown_only");
+        } else values[key] = value;
       }
       const identity = JSON.stringify([values.tooth, values.type]);
       if (!errors.length && values.tooth) {
@@ -52,7 +71,13 @@ export const validateToothChart: NonNullable<
   );
 };
 
-function translate(key: "error_choice" | "error_duplicate_finding"): string {
+type ErrorKey =
+  | "error_choice"
+  | "error_duplicate_finding"
+  | "error_crown_only"
+  | "error_text";
+
+function translate(key: ErrorKey): string {
   return (
     getI18n()?.t(key, { ns: PLUGIN_SLUG, defaultValue: en[key] }) || en[key]
   );

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { memo } from "react";
 
 import { cn } from "@/lib/cn";
@@ -13,10 +14,9 @@ export interface ToothButtonProps {
   numbering: Numbering;
   /** Accessible name — name, number and findings. */
   label: string;
-  /** Number above the glyph (outer edge of the upper arch) or below. */
-  numberPosition: "top" | "bottom";
-  /** Vertical offset that bends the row into a gentle arch. */
-  archOffset: number;
+  crownStage?: string;
+  selected: boolean;
+  painting: boolean;
   hovered: boolean;
   readOnly: boolean;
   /** Roving tabindex: one tab stop per chart. */
@@ -25,7 +25,7 @@ export interface ToothButtonProps {
   onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onPointerEnd: (event: React.PointerEvent<HTMLButtonElement>) => void;
-  onKeyboardActivate: (tooth: string) => void;
+  onActivate: (tooth: string) => void;
   onFocus: (tooth: string) => void;
 }
 
@@ -34,8 +34,9 @@ export const ToothButton = memo(function ToothButton({
   entry,
   numbering,
   label,
-  numberPosition,
-  archOffset,
+  crownStage,
+  selected,
+  painting,
   hovered,
   readOnly,
   tabStop,
@@ -43,60 +44,91 @@ export const ToothButton = memo(function ToothButton({
   onPointerDown,
   onPointerMove,
   onPointerEnd,
-  onKeyboardActivate,
+  onActivate,
   onFocus,
 }: ToothButtonProps) {
   const marks = entry?.marks ?? [];
   const markers = marks.map((id) => markerById(id) ?? UNKNOWN_MARKER);
-  const number = (
-    <span
-      className={cn(
-        "text-[11px] leading-none tabular-nums",
-        entry ? "font-semibold text-gray-800" : "text-gray-500",
-      )}
-    >
-      {formatToothNumber(tooth, numbering)}
-    </span>
-  );
-
+  const primary = markers[0];
+  const accent = primary?.text ?? "var(--color-primary-800, #065f46)";
+  const background = primary?.fill ?? "var(--color-primary-100, #d1fae5)";
   return (
     <button
       type="button"
       data-tooth={tooth.fdi}
       aria-label={label}
-      aria-pressed={!!entry}
+      aria-pressed={painting ? !!entry : selected}
       aria-disabled={readOnly || undefined}
       tabIndex={tabStop ? 0 : -1}
       title={label}
       className={cn(
-        "flex w-(--tooth-size) shrink-0 touch-manipulation flex-col items-center gap-0.5 rounded-md p-0.5 select-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:ring-offset-1 focus-visible:outline-none",
+        "flex w-(--tooth-size) shrink-0 touch-manipulation items-center gap-0.5 rounded-md px-0.5 py-1 select-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#10b981)] focus-visible:outline-none",
+        tooth.arch === "upper" ? "flex-col" : "flex-col-reverse",
+        selected
+          ? "bg-[var(--color-primary-50,#ecfdf5)] ring-2 ring-[var(--color-primary-600,#059669)] ring-inset"
+          : hovered && "bg-gray-100",
         readOnly ? "cursor-default" : "cursor-pointer",
       )}
-      style={{ transform: `translateY(${archOffset}px)` }}
       onPointerEnter={() => onHover(tooth.fdi)}
       onPointerLeave={() => onHover(null)}
-      onFocus={() => onFocus(tooth.fdi)}
+      onFocus={() => {
+        onFocus(tooth.fdi);
+        onHover(tooth.fdi);
+      }}
+      onBlur={() => onHover(null)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
       onClick={(event) => {
-        // Keyboard activation only (`detail` is the click count; a key
-        // press reports 0). Pointer taps are handled on pointerdown, and
-        // the click that follows them must not toggle the tooth back.
-        if (event.detail === 0 && !readOnly) onKeyboardActivate(tooth.fdi);
+        // Mouse and pen paint on pointerup. Keyboard, accessibility
+        // tools and touch activate on click.
+        if (
+          !readOnly &&
+          (!painting ||
+            event.detail === 0 ||
+            (event.nativeEvent as PointerEvent).pointerType === "touch")
+        )
+          onActivate(tooth.fdi);
       }}
     >
-      {numberPosition === "top" && number}
+      <span
+        className={cn(
+          "inline-flex h-5 min-w-6 items-center justify-center rounded px-1 text-xs tabular-nums",
+          entry ? "font-bold" : "font-medium text-gray-600",
+        )}
+        style={
+          entry ? { backgroundColor: background, color: accent } : undefined
+        }
+      >
+        {formatToothNumber(tooth, numbering)}
+      </span>
+      <span
+        className="flex h-4 items-center justify-center gap-0.5 text-[10px] leading-none font-bold"
+        aria-hidden="true"
+      >
+        {primary ? (
+          <>
+            <span style={{ color: accent }}>{primary.short}</span>
+            {markers.slice(1, 4).map((marker, index) => (
+              <span
+                key={index}
+                className="size-1.5 rounded-full"
+                style={{ backgroundColor: marker.stroke }}
+              />
+            ))}
+          </>
+        ) : entry ? (
+          <Check className="size-3.5" color={accent} strokeWidth={3} />
+        ) : null}
+      </span>
       <ToothGlyph
-        toothClass={tooth.toothClass}
-        position={tooth.position}
+        tooth={tooth}
+        marks={entry?.marks}
         involved={!!entry}
-        marker={markers[0]}
-        extraMarkers={markers.slice(1)}
-        hovered={hovered && !readOnly}
+        crownStage={crownStage}
       />
-      {numberPosition === "bottom" && number}
     </button>
   );
 });

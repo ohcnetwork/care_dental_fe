@@ -9,6 +9,9 @@ import { parseEntries, type ToothChartEntry } from "./chart";
 import { MARKERS } from "./markers";
 import { TEETH } from "./teeth";
 
+export const CROWN_STAGES = ["preparation", "placement"] as const;
+export const CROWN_MATERIALS = ["ceramic", "zirconium", "metal"] as const;
+
 export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
   {
     link_id: "tooth",
@@ -26,15 +29,62 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
       display: en[`marker_${id}` as keyof typeof en],
     })),
   },
+  // CARE evaluates enable_when against the root response on submission.
+  // Apply the crown condition within each row in the editor and validator.
+  {
+    link_id: "crown_stage",
+    text: en.crown_stage,
+    type: "choice",
+    answer_option: CROWN_STAGES.map((value) => ({
+      value,
+      display: en[`crown_${value}`],
+    })),
+  },
+  {
+    link_id: "crown_material",
+    text: en.crown_material,
+    type: "choice",
+    answer_option: CROWN_MATERIALS.map((value) => ({
+      value,
+      display: en[`material_${value}`],
+    })),
+  },
+  { link_id: "shade_notes", text: en.shade_notes, type: "text" },
 ];
 
 type Fields = GroupInputProps["fields"];
+type DetailKey = "note" | "crown_stage" | "crown_material" | "shade_notes";
 
-function rowValue(row: GroupRow, key: string): string | undefined {
-  const field = row.fields[key];
+export function rowValue(row: GroupRow, key: string): string | undefined {
+  const field = row.fields[key === "note" ? "tooth" : key];
+  if (!field || field.hidden) return;
   const value =
-    field && !field.hidden ? field.response.values[0]?.value : undefined;
+    key === "note" ? field.response.note : field.response.values[0]?.value;
   return typeof value === "string" ? value : undefined;
+}
+
+/** Keep notes on the required answer so older charts and plain selections can use them. */
+export function updateDetail(row: GroupRow, key: DetailKey, value: string) {
+  if (!rowValue(row, "tooth") || row.fields.tooth?.disabled) return;
+  if (key === "note") {
+    row.onChange({ tooth: { note: value } });
+    return;
+  }
+  const field = row.fields[key];
+  if (
+    rowValue(row, "type") !== "crown" ||
+    !field ||
+    field.hidden ||
+    field.disabled
+  )
+    return;
+  if (
+    value &&
+    field.question.type === "choice" &&
+    !field.question.answer_option?.some((option) => option.value === value)
+  )
+    return;
+  row.onChange({ [key]: stringAnswer(value) });
 }
 
 export function chartTeeth(fields: Fields) {
@@ -83,11 +133,12 @@ export function toothIsEditable(
     );
 }
 
-function choice(value?: string): Partial<QuestionnaireResponse> {
+function stringAnswer(value?: string): Partial<QuestionnaireResponse> {
   return { values: value ? [{ type: "string", value }] : [] };
 }
 
-/** Reconcile chart entries with ordinary rows, reusing an empty same-tooth row first. */
+/** A plain selection can carry its note into the first finding. Never transfer
+ * notes or crown details from a removed finding to a different finding. */
 export function updateChartRows(
   fields: Fields,
   rows: readonly GroupRow[],
@@ -119,13 +170,18 @@ export function updateChartRows(
     for (const type of desired) {
       if (current.some((row) => rowValue(row, "type") === type)) continue;
       if (type && !fields.type) continue;
-      const reuse = obsolete.shift();
-      if (reuse?.fields.type) reuse.onChange({ type: choice(type) });
-      else
+      const plainIndex = obsolete.findIndex(
+        (row) => row.fields.type && !rowValue(row, "type"),
+      );
+      if (plainIndex !== -1) {
+        const [plain] = obsolete.splice(plainIndex, 1);
+        plain.onChange({ type: stringAnswer(type) });
+      } else {
         addRow({
-          tooth: choice(fdi),
-          ...(fields.type ? { type: choice(type) } : {}),
+          tooth: stringAnswer(fdi),
+          ...(fields.type ? { type: stringAnswer(type) } : {}),
         });
+      }
     }
     for (const row of obsolete) row.remove();
   }

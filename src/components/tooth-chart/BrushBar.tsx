@@ -1,4 +1,4 @@
-import { Check, MousePointerClick } from "lucide-react";
+import { MousePointerClick } from "lucide-react";
 import { useRef } from "react";
 
 import { useToothLabel } from "@/hooks/useToothLabel";
@@ -9,6 +9,7 @@ import { MARKERS } from "@/lib/markers";
 
 interface BrushBarProps {
   brush: Brush;
+  available: string[];
   onChange: (brush: Brush) => void;
   /** How many teeth currently carry each finding — shown on the chip. */
   counts: ReadonlyMap<string, number>;
@@ -19,7 +20,12 @@ interface BrushBarProps {
  * exactly one brush is active, arrows move between chips, and the chip's
  * swatch is the color the finding paints teeth with.
  */
-export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
+export function BrushBar({
+  brush,
+  onChange,
+  counts,
+  available,
+}: BrushBarProps) {
   const { t } = useTranslation();
   const { markerName } = useToothLabel("fdi");
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -30,12 +36,14 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
     count?: number;
   }[] = [
     { id: "select", label: t("brush_select") },
-    ...MARKERS.map((marker) => ({
-      id: marker.id,
-      label: markerName(marker.id),
-      swatch: marker.stroke,
-      count: counts.get(marker.id),
-    })),
+    ...MARKERS.filter((marker) => available.includes(marker.id)).map(
+      (marker) => ({
+        id: marker.id,
+        label: markerName(marker.id),
+        swatch: marker.stroke,
+        count: counts.get(marker.id),
+      }),
+    ),
   ];
   const selectedIndex = Math.max(
     options.findIndex((option) => option.id === brush),
@@ -67,6 +75,7 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
             }}
             type="button"
             role="radio"
+            aria-label={option.label}
             aria-checked={active}
             tabIndex={index === selectedIndex ? 0 : -1}
             onClick={() => onChange(option.id)}
@@ -74,7 +83,7 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:ring-offset-1 focus-visible:outline-none",
               active
-                ? "border-gray-900 bg-gray-900 text-white"
+                ? "border-[var(--color-primary-800,#065f46)] bg-[var(--color-primary-800,#065f46)] text-white"
                 : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50",
             )}
           >
@@ -98,7 +107,6 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
                 {option.count}
               </span>
             ) : null}
-            {active && <Check aria-hidden="true" className="size-3" />}
           </button>
         );
       })}

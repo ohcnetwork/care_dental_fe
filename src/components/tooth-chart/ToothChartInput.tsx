@@ -1,14 +1,16 @@
-import { Eraser } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Brush as BrushIcon, Eraser, MousePointer2, Undo2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 
 import "@/style/index.css";
 
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
 import {
+  applyBrush,
   inferDentition,
   removeMark,
   removeTooth,
+  summarize,
   type Brush,
   type DentitionView,
   type ToothChartEntry,
@@ -17,16 +19,25 @@ import { NUMBERING_STORAGE_KEY } from "@/lib/constants";
 import {
   chartEntries,
   chartTeeth,
+  rowValue,
   updateChartRows,
   toothIsEditable,
 } from "@/lib/group";
-import type { Numbering } from "@/lib/teeth";
+import {
+  paintStroke,
+  canUndoPaint,
+  undoPaint,
+  type PaintUndo,
+} from "@/lib/paint";
+import { toothByFdi, type Numbering } from "@/lib/teeth";
 import type { GroupInputProps } from "@/types/host";
 
 import { BrushBar } from "./BrushBar";
 import { ChartSummary } from "./ChartSummary";
+import { ConfirmButton } from "./ConfirmButton";
 import { Segmented } from "./Segmented";
 import { ToothChart } from "./ToothChart";
+import { ToothPanel } from "./ToothPanel";
 
 function readNumbering(): Numbering {
   try {
@@ -51,7 +62,13 @@ function useNumberingPreference(): [Numbering, (next: Numbering) => void] {
   return [numbering, update];
 }
 
-/** The chart renders ordinary answers from the registered group's children. */
+interface Selection {
+  tooth: string;
+  mark?: string;
+}
+
+/** Selecting a tooth is transient. Only recording a finding, marking a
+ * tooth explicitly, or editing an existing row changes the questionnaire. */
 export default function ToothChartInput({
   fields,
   rows,
@@ -60,141 +77,280 @@ export default function ToothChartInput({
 }: GroupInputProps) {
   const { t } = useTranslation();
   const entries = useMemo(() => chartEntries(rows), [rows]);
-  const lastCommit = useRef(entries);
-  lastCommit.current = entries;
+  const [undo, setUndo] = useState<PaintUndo | null>(null);
   const teeth = useMemo(() => chartTeeth(fields), [fields]);
   const readOnly = disabled || teeth.length === 0;
-  const [brush, setBrush] = useState<Brush>("select");
+  const [brush, setBrush] = useState<Brush | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [numbering, setNumbering] = useNumberingPreference();
   const [hovered, setHovered] = useState<string | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
 
-  // The rows on screen: whatever the viewer picked, widened to whatever
-  // the recorded teeth need — a primary tooth can never be hidden.
   const inferred = inferDentition(entries);
   const [view, setView] = useState<DentitionView>(inferred ?? "permanent");
-  const showPermanent =
-    view !== "primary" || inferred === "permanent" || inferred === "mixed";
-  const showPrimary =
-    view !== "permanent" || inferred === "primary" || inferred === "mixed";
-
-  useEffect(() => {
-    if (!confirmClear) return;
-    const timer = window.setTimeout(() => setConfirmClear(false), 4000);
-    return () => window.clearTimeout(timer);
-  }, [confirmClear]);
+  // The response viewer always shows every recorded dentition. In the
+  // editor the summary includes both sets, even if only one is on screen.
+  const visible = readOnly ? (inferred ?? "permanent") : view;
+  const showPermanent = visible !== "primary";
+  const showPrimary = visible !== "permanent";
+  const selected =
+    !readOnly && selection ? toothByFdi(selection.tooth) : undefined;
+  const editable = (tooth: string, mark?: string) =>
+    !readOnly && toothIsEditable(fields, rows, tooth, mark);
 
   const commit = (next: ToothChartEntry[]) => {
-    if (disabled) return;
-    const previous = lastCommit.current;
-    lastCommit.current = next;
-    updateChartRows(fields, rows, next, addRow, previous);
+    if (readOnly) return;
+    setUndo(null);
+    updateChartRows(fields, rows, next, addRow, entries);
   };
 
-  const counts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const entry of entries) {
-      for (const mark of entry.marks ?? []) {
-        map.set(mark, (map.get(mark) ?? 0) + 1);
-      }
+  function paint(codes: string[], mark: Brush) {
+    const targets = codes.filter((code) => editable(code, mark));
+    if (!targets.length) return;
+    const stroke = paintStroke(entries, rows, targets, mark);
+    if (stroke.undo) {
+      commit(stroke.next);
+      setUndo(stroke.undo);
     }
-    return map;
-  }, [entries]);
+    setSelection({
+      tooth: targets[0],
+      mark: mark === "select" ? undefined : mark,
+    });
+  }
 
-  const numberingControl = (
-    <Segmented
-      size={readOnly ? "xs" : "sm"}
-      aria-label={t("numbering")}
-      value={numbering}
-      onChange={setNumbering}
-      options={[
-        { value: "fdi", label: t("numbering_fdi") },
-        { value: "universal", label: t("numbering_universal") },
-      ]}
-    />
+  const closePanel = () => {
+    if (selected) {
+      container.current
+        ?.querySelector<HTMLButtonElement>(`[data-tooth="${selected.fdi}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    setSelection(null);
+  };
+
+  const crownStages = new Map<string, string>();
+  for (const row of rows) {
+    const code = rowValue(row, "tooth");
+    const stage = rowValue(row, "crown_stage");
+    if (code && stage && rowValue(row, "type") === "crown")
+      crownStages.set(code, stage);
+  }
+
+  const counts = new Map(
+    summarize(entries).map((group) => [
+      group.mark ?? "select",
+      group.teeth.length,
+    ]),
   );
+  const available =
+    fields.type && !fields.type.hidden && !fields.type.disabled
+      ? (fields.type.question.answer_option?.map((option) => option.value) ??
+        [])
+      : [];
+  const selectView = (next: DentitionView) => {
+    setView(next);
+    setSelection(null);
+  };
+  const dentitions = [
+    { value: "permanent", label: t("dentition_permanent") },
+    { value: "mixed", label: t("dentition_mixed") },
+    { value: "primary", label: t("dentition_primary") },
+  ] as const;
+  const numbers = [
+    { value: "fdi", label: t("numbering_fdi") },
+    { value: "universal", label: t("numbering_universal") },
+  ] as const;
 
   return (
-    // `care-dental-fe` is the scope the production stylesheet is nested
-    // under (vite.config.ts) — every element the chart renders lives below
-    // this root, so the plugin's utilities can never touch the host page.
     <div
-      className={cn(
-        "care-dental-fe space-y-3 rounded-lg border border-gray-200 bg-white",
-        readOnly ? "p-2" : "p-3",
-      )}
+      ref={container}
+      className="care-dental-fe"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || readOnly) return;
+        if (selected || brush) {
+          event.stopPropagation();
+          if (selected) closePanel();
+          setBrush(null);
+        }
+      }}
     >
-      {readOnly ? (
-        <div className="flex justify-end">{numberingControl}</div>
-      ) : (
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <BrushBar brush={brush} onChange={setBrush} counts={counts} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Segmented
-              aria-label={t("dentition")}
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "permanent", label: t("dentition_permanent") },
-                { value: "mixed", label: t("dentition_mixed") },
-                { value: "primary", label: t("dentition_primary") },
-              ]}
-            />
-            {numberingControl}
-            {entries.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!confirmClear) {
-                    setConfirmClear(true);
-                    return;
-                  }
-                  setConfirmClear(false);
-                  commit([]);
-                }}
-                onBlur={() => setConfirmClear(false)}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:outline-none",
-                  confirmClear
-                    ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-100"
-                    : "border-gray-200 text-gray-600 hover:bg-gray-50 hover:text-gray-900",
-                )}
-              >
-                <Eraser aria-hidden="true" className="size-3.5" />
-                {confirmClear
-                  ? `${t("clear_all")} · ${t("teeth_count", { count: entries.length })}?`
-                  : t("clear_all")}
-              </button>
+      <div className="@container rounded-xl border border-gray-200 bg-white text-gray-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-gray-200 px-2 py-2 @lg:px-3 print:hidden">
+          {!readOnly && (
+            <div
+              className="inline-flex gap-1"
+              role="group"
+              aria-label={t("chart_tool")}
+            >
+              {(["inspect", "paint"] as const).map((tool) => {
+                const Icon = tool === "paint" ? BrushIcon : MousePointer2;
+                const active = tool === (brush ? "paint" : "inspect");
+                return (
+                  <button
+                    key={tool}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setBrush(tool === "paint" ? (brush ?? "select") : null)
+                    }
+                    className={cn(
+                      "flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold @lg:px-3 @lg:text-sm",
+                      active
+                        ? "bg-[var(--color-primary-800,#065f46)] text-white"
+                        : "text-gray-600 hover:bg-gray-100",
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-4" />
+                    {t(tool)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {brush && !readOnly && (
+            <button
+              type="button"
+              disabled={!undo || !canUndoPaint(undo, rows)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+              onClick={() => {
+                if (!undo) return;
+                undoPaint(undo, rows);
+                setUndo(null);
+                setSelection(null);
+              }}
+            >
+              <Undo2 aria-hidden="true" className="size-4" />
+              {t("undo_paint")}
+            </button>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {!readOnly && (
+              <Segmented
+                aria-label={t("dentition")}
+                value={view}
+                onChange={selectView}
+                options={dentitions}
+              />
             )}
+            <Segmented
+              aria-label={t("numbering")}
+              value={numbering}
+              onChange={setNumbering}
+              options={numbers}
+            />
           </div>
         </div>
-      )}
-
-      <div className={cn("rounded-md bg-gray-50", readOnly && "bg-gray-50/60")}>
-        <ToothChart
-          entries={entries}
-          teeth={teeth}
-          isEditable={(tooth) => toothIsEditable(fields, rows, tooth, brush)}
-          brush={brush}
-          numbering={numbering}
-          showPermanent={showPermanent}
-          showPrimary={showPrimary}
-          readOnly={readOnly}
-          hovered={hovered}
-          onHover={setHovered}
-          onChange={commit}
-        />
+        {brush && !readOnly && (
+          <div className="border-b border-gray-200 bg-gray-50 p-2.5 print:hidden">
+            <BrushBar
+              brush={brush}
+              onChange={setBrush}
+              counts={counts}
+              available={available}
+            />
+          </div>
+        )}
+        <div className="grid min-w-0 @4xl:grid-cols-[minmax(0,1fr)_20rem] @6xl:grid-cols-[minmax(0,1fr)_22rem] print:block">
+          <div className="flex min-w-0 flex-col justify-center print:break-inside-avoid">
+            <ToothChart
+              entries={entries}
+              teeth={teeth}
+              crownStages={crownStages}
+              selected={selected?.fdi}
+              isEditable={(tooth) => editable(tooth, brush ?? "select")}
+              brush={readOnly ? null : brush}
+              numbering={numbering}
+              showPermanent={showPermanent}
+              showPrimary={showPrimary}
+              readOnly={readOnly}
+              hovered={hovered}
+              onHover={setHovered}
+              onSelect={(tooth) => setSelection({ tooth })}
+              onPaint={paint}
+            />
+          </div>
+          <div className="min-h-0 min-w-0 border-t border-gray-200 @4xl:border-t-0 @4xl:border-l print:border-0">
+            {selected && (
+              <ToothPanel
+                key={selected.fdi + (selection?.mark ?? "")}
+                tooth={selected}
+                rows={rows.filter(
+                  (row) => rowValue(row, "tooth") === selected.fdi,
+                )}
+                mark={selection?.mark}
+                numbering={numbering}
+                available={available}
+                editable={editable(selected.fdi)}
+                onAdd={(mark) => {
+                  if (!editable(selected.fdi, mark)) return;
+                  commit(applyBrush(entries, selected.fdi, mark, "add"));
+                  setSelection({
+                    tooth: selected.fdi,
+                    mark: mark === "select" ? undefined : mark,
+                  });
+                }}
+                onSelect={(mark) => setSelection({ tooth: selected.fdi, mark })}
+                onRemove={(mark) => {
+                  commit(
+                    mark
+                      ? removeMark(entries, selected.fdi, mark)
+                      : removeTooth(entries, selected.fdi),
+                  );
+                  setSelection({ tooth: selected.fdi });
+                }}
+                onClose={closePanel}
+              />
+            )}
+            <div
+              className={cn(
+                selected ? "hidden print:block" : "flex flex-col",
+                !readOnly &&
+                  "@4xl:h-0 @4xl:min-h-full print:h-auto print:min-h-0",
+              )}
+            >
+              <div className="flex min-h-14 items-center justify-between gap-2 border-b border-gray-100 px-4 py-2">
+                <h4 className="flex items-center gap-2 text-sm font-semibold">
+                  {t("findings")}
+                  <span className="hidden print:inline">
+                    {t(
+                      numbering === "fdi"
+                        ? "numbering_fdi"
+                        : "numbering_universal",
+                    )}
+                  </span>
+                  {!!entries.length && (
+                    <span className="text-xs font-normal text-gray-500">
+                      {t("teeth_count", { count: entries.length })}
+                    </span>
+                  )}
+                </h4>
+                {!readOnly && !!entries.length && (
+                  <ConfirmButton
+                    confirmation={t("confirm_clear")}
+                    onConfirm={() => commit([])}
+                  >
+                    <Eraser aria-hidden="true" className="size-3.5" />
+                    {t("clear_all")}
+                  </ConfirmButton>
+                )}
+              </div>
+              <ChartSummary
+                rows={rows}
+                numbering={numbering}
+                readOnly={readOnly}
+                onHover={setHovered}
+                onSelect={(tooth, mark) => {
+                  setHovered(null);
+                  setBrush(null);
+                  const dentition = toothByFdi(tooth)?.dentition;
+                  if (view !== "mixed" && dentition && dentition !== view)
+                    setView(dentition);
+                  setSelection({ tooth, mark });
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
-
-      <ChartSummary
-        entries={entries}
-        numbering={numbering}
-        readOnly={readOnly}
-        onHover={setHovered}
-        isEditable={(tooth) => toothIsEditable(fields, rows, tooth)}
-        onRemoveMark={(tooth, mark) => commit(removeMark(entries, tooth, mark))}
-        onRemoveTooth={(tooth) => commit(removeTooth(entries, tooth))}
-      />
     </div>
   );
 }

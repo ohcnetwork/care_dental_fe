@@ -4,7 +4,15 @@ import { test } from "node:test";
 import manifest from "../manifest";
 import type { Question, QuestionnaireResponse } from "../types/host";
 
-function form(values: [string, string?][]) {
+type SavedRow = [
+  tooth: string,
+  finding?: string,
+  stage?: string,
+  material?: string,
+  shade?: string,
+];
+
+function form(values: SavedRow[]) {
   const definition = manifest.registeredQuestionGroups![0];
   const question: Question = {
     id: "chart",
@@ -53,6 +61,65 @@ test("manifest validator accepts plain teeth and different findings on the same 
   const before = structuredClone(fixture.responses);
   assert.deepEqual(fixture.validate(), []);
   assert.deepEqual(fixture.responses, before);
+});
+
+test("crown details are optional, independent of child order, and compatible with older forms", () => {
+  const fixture = form([
+    ["16", "crown", "preparation", "metal", "Shade A2"],
+    ["16", "caries"],
+    ["15", "crown", "placement", "zirconium"],
+    ["14", "crown"],
+  ]);
+  fixture.question.questions!.reverse();
+  fixture.responses.chart.sub_results![0][0].note = "Review later";
+  assert.deepEqual(fixture.validate(), []);
+  const old = form([["16", "crown"]]);
+  old.question.questions = old.question.questions!.slice(0, 2);
+  old.responses.chart.sub_results![0].splice(2);
+  assert.deepEqual(old.validate(), []);
+});
+
+test("stage and material do not make duplicate crown findings distinct", () => {
+  const duplicate = form([
+    ["16", "crown", "preparation", "ceramic"],
+    ["16", "crown", "placement", "metal"],
+  ]);
+  assert.equal(duplicate.validate()[0].question_id, "chart");
+});
+
+test("invalid or misplaced details identify the correct row and child", () => {
+  const invalid: [SavedRow, string][] = [
+    [["11", "crown", "unknown"], "crown_stage"],
+    [["11", "crown", undefined, "unknown"], "crown_material"],
+    [["11", "caries", "placement"], "crown_stage"],
+    [["11", undefined, undefined, "ceramic"], "crown_material"],
+    [["11", "filled", undefined, undefined, "A2"], "shade_notes"],
+  ];
+  for (const [row, child] of invalid) {
+    const fixture = form([["12"], row]);
+    const errors = fixture.validate();
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].question_id, child);
+    assert.deepEqual(errors[0].response_path, [
+      ...fixture.path,
+      { questionId: "chart", rowIndex: 1 },
+    ]);
+  }
+  const limited = form([["16", "crown", undefined, "ceramic"]]);
+  limited.question.questions![3].answer_option = [{ value: "metal" }];
+  assert.equal(limited.validate()[0].question_id, "crown_material");
+});
+
+test("notes must be text, with at most one shade answer", () => {
+  const fixture = form([["16", "crown"]]);
+  const [tooth, , , , shade] = fixture.responses.chart.sub_results![0];
+  shade.values = [{ type: "number", value: 2 }];
+  assert.equal(fixture.validate()[0].question_id, "shade_notes");
+  shade.values = ["A1", "B2"].map((value) => ({ type: "string", value }));
+  assert.equal(fixture.validate()[0].question_id, "shade_notes");
+  shade.values = [];
+  Object.assign(tooth, { note: ["malformed"] });
+  assert.equal(fixture.validate()[0].question_id, "tooth");
 });
 
 test("invalid choices target the child and duplicates target the chart", () => {

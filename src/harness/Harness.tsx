@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { ToothIcon } from "@/components/ToothIcon";
 import ToothChartBuilder from "@/components/tooth-chart/ToothChartBuilder";
 import ToothChartInput from "@/components/tooth-chart/ToothChartInput";
 import { TOOTH_CHART_TYPE } from "@/lib/constants";
@@ -46,8 +47,22 @@ export function Harness() {
       ["26", "filled"],
       ["36", "missing"],
       ["11", undefined],
+      ["46", "crown"],
     ].map(([tooth, type]) =>
       newRow({
+        ...(type === "crown"
+          ? {
+              crown_stage: { values: [{ type: "string", value: "placement" }] },
+              crown_material: {
+                values: [{ type: "string", value: "ceramic" }],
+              },
+              shade_notes: {
+                values: [
+                  { type: "string", value: "A2, matched to adjacent premolar" },
+                ],
+              },
+            }
+          : {}),
         tooth: { values: [{ type: "string", value: tooth }] },
         type: { values: type ? [{ type: "string", value: type }] : [] },
       }),
@@ -87,24 +102,31 @@ export function Harness() {
     setResponses((current) => [...current, newRow(updates)]);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-6 font-sans text-gray-900">
-      <header className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">{question.text}</h1>
-        <label className="flex items-center gap-2 text-sm">
+    <main className="mx-auto max-w-6xl space-y-4 px-2 py-4 font-sans text-gray-900 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+            <ToothIcon className="size-6" />
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">
+              {question.text}
+            </h1>
+            <p className="text-xs text-gray-500">
+              Sample chart · Changes reset on reload
+            </p>
+          </div>
+        </div>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 print:hidden">
           <input
+            className="size-4 accent-emerald-800"
             type="checkbox"
             checked={readOnly}
             onChange={(event) => setReadOnly(event.target.checked)}
           />
-          Read-only (response viewer)
+          Read-only view
         </label>
       </header>
-      <ToothChartBuilder
-        question={question}
-        onChange={(patch) =>
-          setQuestion((current) => ({ ...current, ...patch }))
-        }
-      />
       <ToothChartInput
         question={question}
         fields={fieldsFor(newRow())}
@@ -113,13 +135,27 @@ export function Harness() {
         onChange={() => {}}
         disabled={readOnly}
       />
-      <pre className="overflow-auto rounded-md bg-gray-900 p-3 text-xs text-gray-100">
-        {JSON.stringify(
-          { question_id: question.id, values: [], sub_results: responses },
-          null,
-          2,
-        )}
-      </pre>
+      <details className="print:hidden">
+        <summary className="cursor-pointer text-sm font-medium text-gray-600">
+          Questionnaire response
+        </summary>
+        <div className="my-3">
+          {" "}
+          <ToothChartBuilder
+            question={question}
+            onChange={(patch) =>
+              setQuestion((current) => ({ ...current, ...patch }))
+            }
+          />
+        </div>
+        <pre className="overflow-auto rounded-md bg-gray-900 p-3 text-xs text-gray-100">
+          {JSON.stringify(
+            { question_id: question.id, values: [], sub_results: responses },
+            null,
+            2,
+          )}
+        </pre>
+      </details>
     </main>
   );
 }

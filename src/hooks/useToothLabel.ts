@@ -41,12 +41,19 @@ export function useToothLabel(numbering: Numbering) {
 
   /** The accessible name of a tooth button: name, number, findings. */
   const toothDescription = useCallback(
-    (tooth: Tooth, entry: ToothChartEntry | undefined) => {
+    (tooth: Tooth, entry: ToothChartEntry | undefined, crownStage?: string) => {
       const parts = [toothName(tooth), formatToothNumber(tooth, numbering)];
       if (entry) {
         parts.push(
           entry.marks && entry.marks.length > 0
-            ? entry.marks.map(markerName).join(", ")
+            ? entry.marks
+                .map((mark) =>
+                  mark === "crown" &&
+                  (crownStage === "preparation" || crownStage === "placement")
+                    ? t(`crown_${crownStage}`)
+                    : markerName(mark),
+                )
+                .join(", ")
             : t("selected"),
         );
       }

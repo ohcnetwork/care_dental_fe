@@ -1,6 +1,7 @@
 # Dental chart schema
 
-This document describes the questionnaire data saved by the Dental plugin. The executable definition is `TOOTH_CHART_SCHEMA` in [src/lib/group.ts](src/lib/group.ts); registration is in [src/manifest.tsx](src/manifest.tsx).
+[TOOTH_CHART_SCHEMA](src/lib/group.ts) defines the questionnaire fields.
+The [manifest](src/manifest.tsx) registers the group and its validator.
 
 ## Group
 
@@ -13,18 +14,35 @@ This document describes the questionnaire data saved by the Dental plugin. The e
 | Subjects                             | `encounter`, `patient`            |
 | One row                              | One tooth and an optional finding |
 
-CARE creates the parent and child question IDs. Local field keys below become `<group.link_id>__<key>` in the saved questionnaire, for example `dental__tooth`. Every row uses the same saved child question IDs; its position in `sub_results` distinguishes its answers.
+CARE creates the parent and child question IDs. Local keys become
+`<group.link_id>__<key>` in the saved questionnaire, for example `dental__tooth`.
+Each row in `sub_results` uses the same saved child question IDs.
 
 ## Fields
 
-Both children are single-answer `choice` questions. Choice values are strings.
+Each child accepts a single string value. Only `tooth` is required per row.
 
-| Local key | Required per row | Saved value                                 |
-| --------- | ---------------- | ------------------------------------------- |
-| `tooth`   | Yes              | FDI tooth code, such as `"16"` or `"51"`    |
-| `type`    | No               | One finding identifier from the table below |
+| Local key        | Question type | Saved value                                 |
+| ---------------- | ------------- | ------------------------------------------- |
+| `tooth`          | `choice`      | FDI tooth code, such as `"16"` or `"51"`    |
+| `type`           | `choice`      | One finding identifier from the table below |
+| `crown_stage`    | `choice`      | `preparation` or `placement`                |
+| `crown_material` | `choice`      | `ceramic`, `zirconium` or `metal`           |
+| `shade_notes`    | `text`        | Free text for shade matching                |
 
-The current tooth options are the 32 permanent codes `11`–`18`, `21`–`28`, `31`–`38`, `41`–`48`, and the 20 primary codes `51`–`55`, `61`–`65`, `71`–`75`, `81`–`85`. See [src/lib/teeth.ts](src/lib/teeth.ts).
+Only rows with `type = "crown"` accept the last three fields. A crown has one
+current stage per tooth in a response. Changing it updates the same row and
+preserves the material, shade matching notes and general notes. The editor and
+validator check the finding within each row because CARE evaluates `enable_when`
+against the root response during submission.
+
+**General notes** use the existing `note` property on the row's `tooth` answer.
+Each finding on a tooth can have a different note. A tooth marked without a
+finding can also have a note, which follows the first finding added to that tooth.
+
+The [tooth options](src/lib/teeth.ts) include the 32 permanent codes `11`–`18`,
+`21`–`28`, `31`–`38`, `41`–`48` and the 20 primary codes `51`–`55`, `61`–`65`,
+`71`–`75`, `81`–`85`.
 
 | Finding identifier | Meaning            |
 | ------------------ | ------------------ |
@@ -37,55 +55,77 @@ The current tooth options are the 32 permanent codes `11`–`18`, `21`–`28`, `
 | `mobile`           | Mobile             |
 | `extract`          | Extraction advised |
 
-These identifiers come from [src/lib/markers.ts](src/lib/markers.ts). Display labels and colors are presentation data. `unknown` is a display fallback for an unfamiliar finding, not an option in the current schema.
+[src/lib/markers.ts](src/lib/markers.ts) defines the finding identifiers.
+`unknown` is reserved for displaying an unfamiliar finding.
 
 ## Rows and empty answers
 
-- A tooth selected without a finding has a `tooth` answer and an empty `type` answer.
-- Multiple findings on a tooth occupy separate rows. The chart merges them for display.
-- An unanswered tooth is represented by no row. An empty finding does not mean a healthy tooth, and an absent tooth row does not mean the tooth is missing; the latter finding is explicitly `type = "missing"`.
-- Core represents a cleared child answer as `values: []`. Submission omits unanswered children, so a tooth-only row submits only `tooth`.
-- Removing a tooth removes its rows. An empty chart has no rows and is omitted from the submitted results.
-- The questionnaire author can make the parent group required, which requires at least one row.
+- Inspecting a tooth creates no row. Explicitly marking a tooth without a finding
+  creates a row with an empty `type`. This makes no claim about the tooth's health.
+- A missing tooth requires `type = "missing"`. An absent row means no answer.
+- Multiple findings on one tooth occupy separate rows. The chart combines them visually.
+- CARE represents a cleared child value as `values: []` and omits unanswered children
+  on submission. If the chart has no rows, CARE omits the group.
+- Removing a finding removes its row, including its notes and any crown details.
+  Undoing a paint stroke removes its newly added rows and restores previous plain
+  selections. Undo is disabled if it would discard new details or notes.
+- A required group needs at least one recorded row.
 
 ## Submitted answer example
 
-The following is one parent result inside the submission's `results` array. IDs are illustrative placeholders for saved question IDs. It records caries and mobility on tooth 16, plus a plain selection of tooth 21.
+This parent result in `results` records crown preparation and root canal treatment
+on tooth 16, plus a plain selection of tooth 21. The IDs stand in for saved
+question IDs.
 
 ```json
 {
   "question_id": "dental-group-id",
   "sub_results": [
     [
-      { "question_id": "tooth-id", "values": [{ "value": "16" }] },
-      { "question_id": "type-id", "values": [{ "value": "caries" }] }
+      {
+        "question_id": "tooth-id",
+        "values": [{ "value": "16" }],
+        "note": "Temporary crown fitted."
+      },
+      { "question_id": "type-id", "values": [{ "value": "crown" }] },
+      { "question_id": "stage-id", "values": [{ "value": "preparation" }] },
+      { "question_id": "material-id", "values": [{ "value": "zirconium" }] },
+      {
+        "question_id": "shade-id",
+        "values": [{ "value": "A2, match adjacent premolar" }]
+      }
     ],
     [
       { "question_id": "tooth-id", "values": [{ "value": "16" }] },
-      { "question_id": "type-id", "values": [{ "value": "mobile" }] }
+      { "question_id": "type-id", "values": [{ "value": "rct" }] }
     ],
     [{ "question_id": "tooth-id", "values": [{ "value": "21" }] }]
   ]
 }
 ```
 
-The parent has no custom chart value. In frontend state a choice entry has the shape `{ type: "string", value: "16" }`; ordinary choice serialization sends `{ value: "16" }`.
+The parent has no custom chart value. CARE serializes a frontend entry such as
+`{ type: "string", value: "16" }` as `{ value: "16" }`.
 
 ## Submission validation
 
-The manifest exposes `validateToothChart` from [src/lib/validate.ts](src/lib/validate.ts). Core invokes it when its normal traversal reaches this enabled, compatible registered group.
-
-The callback checks:
-
-- Each answered child has exactly one string value present in that child's **saved** `answer_option` list.
-- The same tooth/finding pair is not repeated, including duplicate tooth-only rows. Different findings on the same tooth are allowed.
-
-CARE checks required children and required rows. Choice errors target the saved child ID and row path; duplicate pairs produce a group error. These are frontend submission checks.
+CARE calls [validateToothChart](src/lib/validate.ts) for enabled, compatible groups.
+It checks single string values, choices against the saved `answer_option` lists,
+text notes and the restriction on crown fields. Repeating a tooth and finding
+pair, including a plain selection, produces a group error. Two crown stages
+on separate rows for one tooth count as a duplicate. Field errors identify
+the child question and row path. CARE checks required fields and rows.
 
 ## Presentation and compatibility
 
-FDI codes are the saved tooth identifiers. Universal numbering, dentition view, selected brush, hover state, glyphs, colors, and clear confirmation are UI state. They are not saved as group answers.
+FDI codes identify teeth. Universal numbering, dentition view, Inspect or Paint
+mode, the active tooth, undo state, drawing and colors are display preferences
+or transient state. Read-only responses and print derive the chart and findings
+summary from the stored rows.
 
-The TypeScript schema defines new questionnaires; the questionnaire's saved child schema defines an existing form. Keep local keys and finding values stable. A saved form without the optional `type` child still supports tooth-only selection. Core's explicit schema repair updates questionnaire definitions and preserves matching IDs where possible; it does not migrate historical answers. Missing plugins use CARE's ordinary child rendering.
-
-Keep this document aligned with schema and validator changes. The plugin supplies the visualization and domain checks; CARE owns answer storage, drafts, submission, and response rendering.
+New charts use the current schema. Older forms use their saved fields and
+support notes on the tooth answer. Forms without `type` can still record plain
+selections. To add the optional crown fields, open the group in Studio, choose
+**Repair schema** and save. CARE preserves matching IDs where possible and
+leaves historical answers unchanged. Without the plugin, CARE renders the
+ordinary child questions.
