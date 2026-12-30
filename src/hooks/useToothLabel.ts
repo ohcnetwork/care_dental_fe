@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { ToothChartEntry } from "@/lib/chart";
 import { markerById } from "@/lib/markers";
+import { supportsSurfaces, type FindingSurfaces } from "@/lib/surfaces";
 import { formatToothNumber, type Numbering, type Tooth } from "@/lib/teeth";
 
 const QUADRANT_KEYS = {
@@ -41,12 +42,24 @@ export function useToothLabel(numbering: Numbering) {
 
   /** The accessible name of a tooth button: name, number, findings. */
   const toothDescription = useCallback(
-    (tooth: Tooth, entry: ToothChartEntry | undefined) => {
+    (
+      tooth: Tooth,
+      entry: ToothChartEntry | undefined,
+      surfaces?: FindingSurfaces,
+    ) => {
       const parts = [toothName(tooth), formatToothNumber(tooth, numbering)];
       if (entry) {
         parts.push(
           entry.marks && entry.marks.length > 0
-            ? entry.marks.map(markerName).join(", ")
+            ? entry.marks
+                .map((mark) => {
+                  const codes =
+                    supportsSurfaces(mark) && surfaces?.[mark]?.join("");
+                  return codes
+                    ? `${markerName(mark)} ${codes}`
+                    : markerName(mark);
+                })
+                .join(", ")
             : t("selected"),
         );
       }

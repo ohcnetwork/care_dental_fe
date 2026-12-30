@@ -1,8 +1,8 @@
 /**
  * The chart's legend: the findings a clinician can mark on a tooth. A fixed,
  * conventional set — the ids are what the chart stores, so they must stay
- * stable; the colors are Tailwind palette values (light fill, strong
- * stroke) chosen to stay distinguishable side by side and in print.
+ * stable; light fills pair with dark ink for readable badges. The same
+ * codes and colors are used on the teeth and in the inspector.
  */
 export interface Marker {
   id: string;
@@ -17,58 +17,58 @@ export const MARKERS: readonly Marker[] = [
   {
     id: "caries",
     short: "C",
-    fill: "#fee2e2",
-    stroke: "#dc2626",
-    text: "#991b1b",
+    fill: "#ffe4e6",
+    stroke: "#c3314e",
+    text: "#9c1b38",
   },
   {
     id: "filled",
     short: "F",
     fill: "#dbeafe",
-    stroke: "#2563eb",
-    text: "#1e40af",
+    stroke: "#2965c9",
+    text: "#1e4c9e",
   },
   {
     id: "missing",
     short: "X",
-    fill: "#f3f4f6",
-    stroke: "#6b7280",
-    text: "#374151",
+    fill: "#e6ebf1",
+    stroke: "#596b81",
+    text: "#38485d",
   },
   {
     id: "crown",
     short: "Cr",
-    fill: "#fef3c7",
-    stroke: "#d97706",
-    text: "#92400e",
+    fill: "#ffefc6",
+    stroke: "#b86b0a",
+    text: "#824706",
   },
   {
     id: "rct",
     short: "R",
-    fill: "#ede9fe",
-    stroke: "#7c3aed",
-    text: "#5b21b6",
+    fill: "#ece6ff",
+    stroke: "#7245c9",
+    text: "#5931a4",
   },
   {
     id: "fractured",
     short: "Fx",
-    fill: "#ffedd5",
-    stroke: "#ea580c",
-    text: "#9a3412",
+    fill: "#ffeadb",
+    stroke: "#cc531d",
+    text: "#993809",
   },
   {
     id: "mobile",
     short: "M",
-    fill: "#ccfbf1",
-    stroke: "#0d9488",
-    text: "#115e59",
+    fill: "#d2f3f4",
+    stroke: "#047a87",
+    text: "#075d69",
   },
   {
     id: "extract",
     short: "E",
-    fill: "#ffe4e6",
-    stroke: "#be123c",
-    text: "#9f1239",
+    fill: "#fce1ef",
+    stroke: "#ba2878",
+    text: "#8e1d5b",
   },
 ];
 
@@ -91,7 +91,7 @@ export function markerPriority(id: string): number {
 export const UNKNOWN_MARKER: Marker = {
   id: "unknown",
   short: "?",
-  fill: "#f3f4f6",
-  stroke: "#9ca3af",
-  text: "#4b5563",
+  fill: "#edf0f4",
+  stroke: "#67738a",
+  text: "#36465a",
 };
