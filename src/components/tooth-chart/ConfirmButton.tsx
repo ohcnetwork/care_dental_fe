@@ -31,8 +31,8 @@ export function ConfirmButton({
         setArmed(!armed);
       }}
       className={cn(
-        "inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium hover:bg-red-50 hover:text-red-700 print:hidden",
-        armed ? "bg-red-50 text-red-700" : "text-gray-600",
+        "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium hover:bg-red-50 hover:text-red-700 print:hidden",
+        armed ? "bg-red-50 text-red-700" : "text-(--dental-secondary)",
       )}
     >
       {armed ? confirmation : children}

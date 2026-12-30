@@ -6,9 +6,16 @@ import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
 import { rowValue } from "@/lib/group";
-import { UNKNOWN_MARKER, markerById } from "@/lib/markers";
-import { formatToothNumber, toothByFdi, type Numbering } from "@/lib/teeth";
+import { UNKNOWN_MARKER, markerById, markerPriority } from "@/lib/markers";
+import {
+  formatToothNumber,
+  toothByFdi,
+  type Numbering,
+  type Tooth,
+} from "@/lib/teeth";
 import type { GroupRow } from "@/types/host";
+
+import { FindingCode } from "./FindingCode";
 
 interface ChartSummaryProps {
   rows: readonly GroupRow[];
@@ -16,6 +23,33 @@ interface ChartSummaryProps {
   readOnly: boolean;
   onHover: (tooth: string | null) => void;
   onSelect: (tooth: string, mark?: string) => void;
+}
+
+function groupByTooth(rows: readonly GroupRow[], numbering: Numbering) {
+  const grouped = new Map<Tooth, GroupRow[]>();
+  for (const row of rows) {
+    const code = rowValue(row, "tooth");
+    const tooth = code && toothByFdi(code);
+    if (!tooth) continue;
+    const group = grouped.get(tooth) ?? [];
+    group.push(row);
+    grouped.set(tooth, group);
+  }
+  // Keep the first finding consistent with the color shown on the chart.
+  for (const group of grouped.values()) {
+    group.sort(
+      (a, b) =>
+        markerPriority(rowValue(a, "type") ?? "") -
+        markerPriority(rowValue(b, "type") ?? ""),
+    );
+  }
+  return [...grouped].sort(([a], [b]) =>
+    formatToothNumber(a, numbering).localeCompare(
+      formatToothNumber(b, numbering),
+      undefined,
+      { numeric: true },
+    ),
+  );
 }
 
 export function ChartSummary({
@@ -26,31 +60,20 @@ export function ChartSummary({
   onSelect,
 }: ChartSummaryProps) {
   const { t } = useTranslation();
-  const { markerName, toothName } = useToothLabel(numbering);
-  const options = useCrownOptions();
-  const findings = rows
-    .flatMap((row) => {
-      const code = rowValue(row, "tooth");
-      const tooth = code && toothByFdi(code);
-      return tooth ? [{ row, tooth, mark: rowValue(row, "type") }] : [];
-    })
-    .sort((a, b) =>
-      formatToothNumber(a.tooth, numbering).localeCompare(
-        formatToothNumber(b.tooth, numbering),
-        undefined,
-        { numeric: true },
-      ),
-    );
+  const { toothName } = useToothLabel(numbering);
+  const groups = groupByTooth(rows, numbering);
 
-  if (!findings.length)
+  if (!groups.length)
     return (
       <div className="flex grow flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-        <ToothIcon className="size-8 text-gray-400" />
-        <p className="text-sm font-medium text-gray-800">
-          {t("no_teeth_marked")}
-        </p>
+        <span className="mb-1 rounded-2xl bg-(--dental-soft) p-3 text-(--dental-accent)">
+          <ToothIcon className="size-7" />
+        </span>
+        <p className="text-sm font-semibold">{t("no_teeth_marked")}</p>
         {!readOnly && (
-          <p className="max-w-60 text-sm text-gray-500">{t("empty_hint")}</p>
+          <p className="max-w-60 text-sm text-(--dental-secondary)">
+            {t("empty_hint")}
+          </p>
         )}
       </div>
     );
@@ -58,86 +81,125 @@ export function ChartSummary({
   return (
     <ul
       className={cn(
-        "divide-y divide-gray-100 print:max-h-none print:overflow-visible",
+        "divide-y divide-slate-100 print:overflow-visible",
         !readOnly && "overflow-y-auto",
       )}
     >
-      {findings.map(({ row, tooth, mark }, index) => {
+      {groups.map(([tooth, group]) => {
         const number = formatToothNumber(tooth, numbering);
-        const isCrown = mark === "crown";
-        const stage = isCrown && rowValue(row, "crown_stage");
-        const material = isCrown && rowValue(row, "crown_material");
-        const stageName =
-          stage &&
-          options.crown_stage.find((item) => item.value === stage)?.label;
-        const label = stageName || (mark ? markerName(mark) : t("selected"));
-        const marker = mark ? (markerById(mark) ?? UNKNOWN_MARKER) : undefined;
-        const note = rowValue(row, "note");
-        const shade = mark === "crown" && rowValue(row, "shade_notes");
-        const materialName =
-          material &&
-          (options.crown_material.find((item) => item.value === material)
-            ?.label ??
-            material);
-        const content = (
-          <>
-            <span
-              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-gray-100 text-sm font-semibold tabular-nums"
-              title={toothName(tooth)}
-            >
-              {number}
-            </span>
-            <span className="min-w-0 grow space-y-1 text-xs [overflow-wrap:anywhere] text-gray-600">
-              <span className="flex items-center gap-2 text-sm font-medium text-gray-900">
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor:
-                      marker?.stroke ?? "var(--color-primary-600, #059669)",
-                  }}
-                />
-                {label}
-              </span>
-              {materialName && (
-                <span className="block font-medium">{materialName}</span>
-              )}
-              {shade && (
-                <span className="block whitespace-pre-wrap">
-                  {t("shade_notes")} · {shade}
-                </span>
-              )}
-              {note && (
-                <span className="block whitespace-pre-wrap">{note}</span>
-              )}
-            </span>
-          </>
-        );
         return (
           <li
-            key={index}
+            key={tooth.fdi}
             onPointerEnter={() => onHover(tooth.fdi)}
             onPointerLeave={() => onHover(null)}
-            className="break-inside-avoid"
+            className={cn(
+              "group relative flex break-inside-avoid items-start gap-3 px-4 py-3.5",
+              !readOnly && "focus-within:bg-slate-50 hover:bg-slate-50",
+            )}
           >
-            {readOnly ? (
-              <div className="flex items-center gap-3 px-4 py-2">{content}</div>
-            ) : (
-              <button
-                type="button"
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 focus-visible:outline-offset-[-2px]"
-                onClick={() => onSelect(tooth.fdi, mark)}
-              >
-                {content}
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-gray-400 print:hidden"
-                />
-              </button>
+            <span className="flex size-10 shrink-0 items-center justify-center self-center rounded-xl bg-slate-100 text-base font-bold tabular-nums group-hover:bg-(--dental-soft) group-hover:text-(--dental-accent)">
+              {number}
+            </span>
+            <div className="min-w-0 grow text-[13px] [overflow-wrap:anywhere] text-(--dental-secondary)">
+              <h5 className="mb-1 text-sm font-semibold text-(--dental-ink)">
+                {toothName(tooth)}
+              </h5>
+              <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
+                {group.map((row, index) => (
+                  <FindingLine
+                    key={index}
+                    row={row}
+                    first={index === 0}
+                    number={number}
+                    numbering={numbering}
+                    onSelect={
+                      readOnly ? undefined : (mark) => onSelect(tooth.fdi, mark)
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+            {!readOnly && (
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 self-center text-slate-400 group-hover:text-(--dental-accent) print:hidden"
+              />
             )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function FindingLine({
+  row,
+  first,
+  number,
+  numbering,
+  onSelect,
+}: {
+  row: GroupRow;
+  first: boolean;
+  number: string;
+  numbering: Numbering;
+  onSelect?: (mark?: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { markerName } = useToothLabel(numbering);
+  const options = useCrownOptions();
+  const mark = rowValue(row, "type");
+  const isCrown = mark === "crown";
+  const stage = isCrown && rowValue(row, "crown_stage");
+  const material = isCrown && rowValue(row, "crown_material");
+  const stageName =
+    stage && options.crown_stage.find((item) => item.value === stage)?.label;
+  const label = stageName || (mark ? markerName(mark) : t("selected"));
+  const marker = mark ? (markerById(mark) ?? UNKNOWN_MARKER) : undefined;
+  const note = rowValue(row, "note");
+  const shade = isCrown && rowValue(row, "shade_notes");
+  const materialName =
+    material &&
+    (options.crown_material.find((item) => item.value === material)?.label ??
+      material);
+  const content = (
+    <span
+      className="inline-flex items-center gap-1.5 font-semibold"
+      style={{ color: marker?.text ?? "var(--dental-accent)" }}
+    >
+      <FindingCode marker={marker} />
+      {label}
+    </span>
+  );
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1",
+        (note || shade) && "w-full",
+        !first && "relative",
+      )}
+    >
+      {!onSelect ? (
+        content
+      ) : (
+        <button
+          type="button"
+          aria-label={`${number} ${label}`}
+          // The first button covers the tooth row. Subsequent buttons cover
+          // only their own finding, including its notes and material.
+          className="rounded-md text-left underline-offset-2 after:absolute after:inset-0 hover:underline"
+          onClick={() => onSelect(mark)}
+        >
+          {content}
+        </button>
+      )}
+      {materialName && <span className="font-medium">· {materialName}</span>}
+      {shade && (
+        <p className="w-full whitespace-pre-wrap">
+          {t("shade_label")} · {shade}
+        </p>
+      )}
+      {note && <p className="w-full whitespace-pre-wrap">{note}</p>}
+    </div>
   );
 }

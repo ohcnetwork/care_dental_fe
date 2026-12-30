@@ -1,5 +1,12 @@
-import { Brush as BrushIcon, Eraser, MousePointer2, Undo2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import {
+  Brush as BrushIcon,
+  Eraser,
+  MousePointer2,
+  Moon,
+  Sun,
+  Undo2,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import "@/style/index.css";
 
@@ -84,7 +91,9 @@ export default function ToothChartInput({
   const [selection, setSelection] = useState<Selection | null>(null);
   const [numbering, setNumbering] = useNumberingPreference();
   const [hovered, setHovered] = useState<string | null>(null);
+  const [dark, setDark] = useState(false);
   const container = useRef<HTMLDivElement>(null);
+  const details = useRef<HTMLDivElement>(null);
 
   const inferred = inferDentition(entries);
   const [view, setView] = useState<DentitionView>(inferred ?? "permanent");
@@ -95,6 +104,20 @@ export default function ToothChartInput({
   const showPrimary = visible !== "permanent";
   const selected =
     !readOnly && selection ? toothByFdi(selection.tooth) : undefined;
+  // In a stacked layout the controls can open below the viewport. Keep the
+  // chart in place while painting so successive taps still hit the same teeth.
+  useEffect(() => {
+    const panel = details.current;
+    if (!selected || brush || !panel) return;
+    const chart = panel.previousElementSibling;
+    if (
+      chart &&
+      panel.getBoundingClientRect().top >= chart.getBoundingClientRect().bottom
+    ) {
+      panel.scrollIntoView({ block: "nearest" });
+    }
+  }, [selected, selection?.mark, brush]);
+
   const editable = (tooth: string, mark?: string) =>
     !readOnly && toothIsEditable(fields, rows, tooth, mark);
 
@@ -122,7 +145,7 @@ export default function ToothChartInput({
     if (selected) {
       container.current
         ?.querySelector<HTMLButtonElement>(`[data-tooth="${selected.fdi}"]`)
-        ?.focus({ preventScroll: true });
+        ?.focus();
     }
     setSelection(null);
   };
@@ -173,11 +196,11 @@ export default function ToothChartInput({
         }
       }}
     >
-      <div className="@container rounded-xl border border-gray-200 bg-white text-gray-900">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-gray-200 px-2 py-2 @lg:px-3 print:hidden">
+      <div className="@container overflow-clip rounded-2xl border border-(--dental-line) bg-white text-(--dental-ink) shadow-[0_3px_12px_#24445b08,0_1px_3px_#24445b08] print:overflow-visible print:shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--dental-line) px-3 py-3 @lg:gap-3 @lg:px-5 print:hidden">
           {!readOnly && (
             <div
-              className="inline-flex gap-1"
+              className="inline-flex gap-1 rounded-[10px] bg-slate-100 p-1 @max-[600px]:grow"
               role="group"
               aria-label={t("chart_tool")}
             >
@@ -193,10 +216,10 @@ export default function ToothChartInput({
                       setBrush(tool === "paint" ? (brush ?? "select") : null)
                     }
                     className={cn(
-                      "flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold @lg:px-3 @lg:text-sm",
+                      "flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-[13px] font-semibold motion-safe:transition-colors @lg:px-4 @lg:text-sm",
                       active
-                        ? "bg-[var(--color-primary-800,#065f46)] text-white"
-                        : "text-gray-600 hover:bg-gray-100",
+                        ? "bg-(--dental-accent) text-white shadow-sm"
+                        : "text-(--dental-secondary) hover:bg-slate-200",
                     )}
                   >
                     <Icon aria-hidden="true" className="size-4" />
@@ -209,8 +232,9 @@ export default function ToothChartInput({
           {brush && !readOnly && (
             <button
               type="button"
+              title={t("undo_paint")}
               disabled={!undo || !canUndoPaint(undo, rows)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-(--dental-secondary) hover:bg-slate-200 disabled:opacity-40"
               onClick={() => {
                 if (!undo) return;
                 undoPaint(undo, rows);
@@ -219,10 +243,15 @@ export default function ToothChartInput({
               }}
             >
               <Undo2 aria-hidden="true" className="size-4" />
-              {t("undo_paint")}
+              <span className="@max-[340px]:sr-only">{t("undo_paint")}</span>
             </button>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div
+            className={cn(
+              "ml-auto flex items-center gap-2 @lg:gap-3",
+              !readOnly && "@max-[600px]:order-last @max-[600px]:w-full",
+            )}
+          >
             {!readOnly && (
               <Segmented
                 aria-label={t("dentition")}
@@ -238,9 +267,19 @@ export default function ToothChartInput({
               options={numbers}
             />
           </div>
+          <button
+            type="button"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-(--dental-line) text-(--dental-secondary) hover:bg-slate-50 aria-pressed:bg-slate-800 aria-pressed:text-white"
+            aria-pressed={dark}
+            aria-label={t("dark_canvas")}
+            title={t("dark_canvas")}
+            onClick={() => setDark((value) => !value)}
+          >
+            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
         </div>
         {brush && !readOnly && (
-          <div className="border-b border-gray-200 bg-gray-50 p-2.5 print:hidden">
+          <div className="border-b border-(--dental-line) px-4 py-2.5 print:hidden">
             <BrushBar
               brush={brush}
               onChange={setBrush}
@@ -259,6 +298,7 @@ export default function ToothChartInput({
               isEditable={(tooth) => editable(tooth, brush ?? "select")}
               brush={readOnly ? null : brush}
               numbering={numbering}
+              dark={dark}
               showPermanent={showPermanent}
               showPrimary={showPrimary}
               readOnly={readOnly}
@@ -268,7 +308,10 @@ export default function ToothChartInput({
               onPaint={paint}
             />
           </div>
-          <div className="min-h-0 min-w-0 border-t border-gray-200 @4xl:border-t-0 @4xl:border-l print:border-0">
+          <div
+            ref={details}
+            className="min-h-0 min-w-0 scroll-mb-2 border-t border-(--dental-line) @4xl:border-t-0 @4xl:border-l print:border-0"
+          >
             {selected && (
               <ToothPanel
                 key={selected.fdi + (selection?.mark ?? "")}
@@ -307,8 +350,8 @@ export default function ToothChartInput({
                   "@4xl:h-0 @4xl:min-h-full print:h-auto print:min-h-0",
               )}
             >
-              <div className="flex min-h-14 items-center justify-between gap-2 border-b border-gray-100 px-4 py-2">
-                <h4 className="flex items-center gap-2 text-sm font-semibold">
+              <div className="flex min-h-16 items-center justify-between gap-2 border-b border-(--dental-line) px-4 py-2.5">
+                <h4 className="flex flex-wrap items-center gap-2 text-base font-bold tracking-tight">
                   {t("findings")}
                   <span className="hidden print:inline">
                     {t(
@@ -318,7 +361,7 @@ export default function ToothChartInput({
                     )}
                   </span>
                   {!!entries.length && (
-                    <span className="text-xs font-normal text-gray-500">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tracking-normal text-(--dental-secondary)">
                       {t("teeth_count", { count: entries.length })}
                     </span>
                   )}

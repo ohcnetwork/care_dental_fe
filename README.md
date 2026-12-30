@@ -13,8 +13,14 @@ with the patient's right on the viewer's left. Choose **Permanent**, **Mixed** o
 **Primary**. Switching between FDI and Universal (ADA) numbering changes the
 display only. The browser remembers the numbering preference.
 
+The moon button switches the chart to a dark background. Printed charts stay
+light. On narrow screens, swipe or use **Patient’s right** and **Patient’s left**
+to switch sides. Both display settings leave the recorded findings unchanged.
+
 - **Inspect** a tooth or open an entry in **Findings** to review it. Inspecting
-  alone leaves the answer unchanged. Choose a finding or **Mark tooth without a
+  alone leaves the answer unchanged. Matching letter codes identify findings
+  on the chart and in the list. If a tooth has multiple findings, select the
+  specific one in its row. Choose a finding or **Mark tooth without a
   finding** to record the tooth. Each finding has its own notes.
 - **Crown** has an optional current stage (**Preparation** or **Placement**),
   material (**Ceramic**, **Zirconium** or **Metal**) and shade matching notes.

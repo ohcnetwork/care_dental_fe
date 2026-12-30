@@ -102,28 +102,33 @@ export function Harness() {
     setResponses((current) => [...current, newRow(updates)]);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 px-2 py-4 font-sans text-gray-900 sm:p-6">
+    <main className="mx-auto max-w-[78rem] space-y-5 px-2 py-5 font-sans text-[#182e43] sm:p-6 lg:py-10">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
-            <ToothIcon className="size-6" />
+          <span className="flex size-12 items-center justify-center rounded-[14px] bg-[#09675f] text-white shadow-sm">
+            <ToothIcon className="size-7" />
           </span>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
               {question.text}
             </h1>
-            <p className="text-xs text-gray-500">
+            <p className="text-sm text-slate-500">
               Sample chart · Changes reset on reload
             </p>
           </div>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 print:hidden">
+        <label className="relative flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-600 print:hidden">
           <input
-            className="size-4 accent-emerald-800"
+            className="peer absolute inset-0 size-full cursor-pointer opacity-0"
             type="checkbox"
             checked={readOnly}
             onChange={(event) => setReadOnly(event.target.checked)}
           />
+          <span className="h-5 w-9 rounded-full bg-slate-300 p-0.5 transition-colors peer-checked:bg-[#09675f] peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-800 peer-focus-visible:ring-offset-2">
+            <span
+              className={`block size-4 rounded-full bg-white shadow-sm transition-transform ${readOnly ? "translate-x-4" : ""}`}
+            />
+          </span>
           Read-only view
         </label>
       </header>
@@ -140,7 +145,6 @@ export function Harness() {
           Questionnaire response
         </summary>
         <div className="my-3">
-          {" "}
           <ToothChartBuilder
             question={question}
             onChange={(patch) =>

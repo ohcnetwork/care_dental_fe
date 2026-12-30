@@ -1,11 +1,11 @@
-/* The standalone harness only: a full Tailwind (theme, preflight,
-   utilities) so the chart renders the way it does inside CARE. */
+/* Match CARE's typeface in the standalone harness only. */
+@import "@fontsource-variable/figtree";
 @import "tailwindcss";
 
-body {
-  background: var(--color-gray-50);
+@theme {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
 }
-button:enabled:not([aria-disabled="true"]),
-select {
-  cursor: pointer;
+
+body {
+  background: #f5f8fa;
 }

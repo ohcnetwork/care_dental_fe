@@ -5,7 +5,7 @@ import {
   MousePointer2,
   Plus,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -30,6 +30,7 @@ export interface ToothChartProps {
   numbering: Numbering;
   showPermanent: boolean;
   showPrimary: boolean;
+  dark: boolean;
   readOnly: boolean;
   hovered: string | null;
   onHover: (tooth: string | null) => void;
@@ -95,6 +96,7 @@ export function ToothChart({
   numbering,
   showPermanent,
   showPrimary,
+  dark,
   readOnly,
   hovered,
   onHover,
@@ -106,6 +108,7 @@ export function ToothChart({
   const { toothDescription, quadrantName } = useToothLabel(numbering);
   const rootRef = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const [viewingLeft, setViewingLeft] = useState(false);
   // A stroke is a local preview until pointer-up. The host gets a single
   // change set and the side panel stays put while the pointer travels.
   const [stroke, setStroke] = useState<string[]>([]);
@@ -124,7 +127,7 @@ export function ToothChart({
     if (box.left < bounds.left || box.right > bounds.right)
       scroller.current.scrollLeft +=
         box.left - bounds.left - (bounds.width - box.width) / 2;
-  }, [selected]);
+  }, [selected, showPermanent, showPrimary]);
   const [roving, setRoving] = useState<string | null>(null);
 
   const visibleCodes = new Set(teeth.map(({ fdi }) => fdi));
@@ -136,6 +139,7 @@ export function ToothChart({
       teeth: row.teeth.filter(({ fdi }) => visibleCodes.has(fdi)),
     }))
     .filter((row) => row.teeth.length > 0);
+  const firstLowerRow = visibleRows.find((row) => !row.upper);
   const firstVisible = visibleRows[0]?.teeth[0]?.fdi ?? null;
   const rovingVisible =
     roving !== null &&
@@ -235,10 +239,31 @@ export function ToothChart({
       .map((tooth) => tooth.fdi);
 
     const name = quadrantName(sample);
+    const quadrantLabel = (
+      <>
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5">
+          <path
+            d="M8 0v16M0 8h16"
+            stroke="currentColor"
+            strokeWidth="1.25"
+            opacity=".55"
+          />
+          <rect
+            x={sample.side === "right" ? 1 : 10}
+            y={sample.arch === "upper" ? 1 : 10}
+            width="5"
+            height="5"
+            rx="1"
+            fill="currentColor"
+          />
+        </svg>
+        {name}
+      </>
+    );
     if (readOnly || !brush || codes.length === 0) {
       return (
-        <span className="px-1 py-1 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
-          {name}
+        <span className="inline-flex items-center gap-2 px-1 py-1 text-xs font-semibold tracking-wide">
+          {quadrantLabel}
         </span>
       );
     }
@@ -247,7 +272,7 @@ export function ToothChart({
         type="button"
         aria-label={t("select_quadrant", { quadrant: name.toLowerCase() })}
         onClick={() => onPaint(codes, brush)}
-        className="inline-flex items-center gap-1 rounded px-1 py-1 text-xs font-medium text-[var(--color-primary-800,#065f46)] hover:underline"
+        className="inline-flex items-center gap-1 rounded px-1 py-1 text-xs font-bold text-(--board-active-text) hover:underline"
       >
         <Plus className="size-3.5" aria-hidden="true" />
         {name}
@@ -255,14 +280,13 @@ export function ToothChart({
     );
   };
 
-  const hoveredTooth = hovered
-    ? ROWS.flatMap((row) => row.teeth).find((tooth) => tooth.fdi === hovered)
-    : undefined;
-  const caption = hoveredTooth
+  const captionCode = hovered ?? (brush ? undefined : selected);
+  const captionTooth = teeth.find((tooth) => tooth.fdi === captionCode);
+  const caption = captionTooth
     ? toothDescription(
-        hoveredTooth,
-        entryFor(displayed, hoveredTooth.fdi),
-        crownStages.get(hoveredTooth.fdi),
+        captionTooth,
+        entryFor(displayed, captionTooth.fdi),
+        crownStages.get(captionTooth.fdi),
       )
     : readOnly
       ? ""
@@ -276,17 +300,19 @@ export function ToothChart({
       role="group"
       aria-label={t("tooth_chart_label")}
       onKeyDown={handleKeyDown}
-      className="@container flex grow flex-col"
+      className="dental-board @container flex grow flex-col"
+      data-dark={dark || undefined}
     >
       <div
         className={cn(
-          "flex justify-between border-b border-gray-100 px-2 py-1 text-xs text-gray-600 print:hidden",
+          "flex gap-2 border-b border-(--board-guide) px-2 py-1.5 text-[13px] font-semibold print:hidden",
           showPermanent ? "@min-[580px]:hidden" : "@min-[376px]:hidden",
         )}
       >
         <button
           type="button"
-          className="inline-flex items-center gap-1 p-2"
+          aria-pressed={!viewingLeft}
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg p-2 aria-pressed:bg-(--board-current) aria-pressed:text-(--board-active-text)"
           onClick={() => scroller.current?.scrollTo({ left: 0 })}
         >
           <ArrowLeft className="size-3.5" />
@@ -294,7 +320,8 @@ export function ToothChart({
         </button>
         <button
           type="button"
-          className="inline-flex items-center gap-1 p-2"
+          aria-pressed={viewingLeft}
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg p-2 aria-pressed:bg-(--board-current) aria-pressed:text-(--board-active-text)"
           onClick={() =>
             scroller.current?.scrollTo({ left: scroller.current.scrollWidth })
           }
@@ -303,69 +330,89 @@ export function ToothChart({
           <ArrowRight className="size-3.5" />
         </button>
       </div>
-      <div ref={scroller} className="overflow-x-auto print:overflow-visible">
-        <div className="mx-auto flex w-fit min-w-fit flex-col items-center gap-2 px-2 py-3 @min-[580px]:py-5 print:px-0">
+      <div
+        ref={scroller}
+        onScroll={({ currentTarget }) => {
+          const { scrollLeft, scrollWidth, clientWidth } = currentTarget;
+          setViewingLeft(scrollLeft > (scrollWidth - clientWidth) / 2);
+        }}
+        className="flex grow snap-x snap-mandatory flex-col justify-center overflow-x-auto overscroll-x-contain print:overflow-visible"
+      >
+        <div className="dental-arches relative mx-auto flex w-fit min-w-fit flex-col items-center px-2 py-1.5 @min-[580px]:py-5 print:px-0">
           {visibleRows.map((row) => {
             const midpoint = row.teeth.findIndex(
               (tooth) => tooth.side === "left",
             );
             const right = row.teeth.find((tooth) => tooth.side === "right");
             const left = row.teeth.find((tooth) => tooth.side === "left");
+            // When showing a single side, reserve 8px of padding plus
+            // half of the 17px divider before splitting the remaining width.
             return (
-              <div
-                key={row.key}
-                className={cn(
-                  "flex items-center",
-                  row.upper ? "flex-col" : "flex-col-reverse",
-                  row.primary && showPermanent
-                    ? "[--tooth-size:clamp(32px,5cqw,44px)] print:[--tooth-size:4.8cqw]"
-                    : row.primary
-                      ? "[--tooth-size:clamp(34px,calc(10cqw-4px),60px)] print:[--tooth-size:6cqw]"
-                      : "[--tooth-size:clamp(34px,calc(6.25cqw-2.5px),64px)] print:[--tooth-size:5.9cqw]",
+              <Fragment key={row.key}>
+                {row === firstLowerRow && visibleRows[0].upper && (
+                  <div
+                    aria-hidden="true"
+                    className="my-1.5 flex w-full items-center gap-2 text-(--board-guide)"
+                  >
+                    <span className="h-px grow bg-current" />
+                    <Plus className="size-3.5 @max-[580px]:invisible" />
+                    <span className="h-px grow bg-current" />
+                  </div>
                 )}
-              >
-                <div className="flex w-full justify-between">
-                  {right && quadrantButton(right.quadrant, right)}
-                  {left && quadrantButton(left.quadrant, left)}
-                </div>
-                <div className="flex">
-                  {row.teeth.map((tooth, index) => {
-                    const entry = entryFor(displayed, tooth.fdi);
-                    return (
-                      <div key={tooth.fdi} className="contents">
-                        {index === midpoint && right && (
-                          <span
-                            aria-hidden="true"
-                            className="mx-2 my-1 border-l border-dashed border-gray-300"
-                          />
-                        )}
-                        <ToothButton
-                          tooth={tooth}
-                          entry={entry}
-                          numbering={numbering}
-                          label={toothDescription(
-                            tooth,
-                            entry,
-                            crownStages.get(tooth.fdi),
+                <div
+                  className={cn(
+                    "flex items-center gap-0.5 py-1 @min-[580px]:gap-2",
+                    row.upper ? "flex-col" : "flex-col-reverse",
+                    row.primary && showPermanent
+                      ? "[--tooth-size:clamp(32px,5cqw,44px)] @max-[580px]:[--tooth-size:10cqw] print:[--tooth-size:4.8cqw]"
+                      : row.primary
+                        ? "[--tooth-size:clamp(34px,calc(10cqw-4px),60px)] @max-[376px]:[--tooth-size:calc((100cqw-16.5px)/5)] print:[--tooth-size:6cqw]"
+                        : "[--tooth-size:clamp(34px,calc(6.25cqw-3px),64px)] @max-[580px]:[--tooth-size:calc((100cqw-16.5px)/8)] print:[--tooth-size:5.9cqw]",
+                  )}
+                >
+                  <div className="flex w-full justify-between">
+                    {right && quadrantButton(right.quadrant, right)}
+                    {left && quadrantButton(left.quadrant, left)}
+                  </div>
+                  <div className="flex">
+                    {row.teeth.map((tooth, index) => {
+                      const entry = entryFor(displayed, tooth.fdi);
+                      return (
+                        <Fragment key={tooth.fdi}>
+                          {index === midpoint && right && (
+                            <span
+                              aria-hidden="true"
+                              className="mx-2 my-1 border-l border-dashed border-(--board-guide)"
+                            />
                           )}
-                          crownStage={crownStages.get(tooth.fdi)}
-                          hovered={hovered === tooth.fdi}
-                          readOnly={readOnly || !isEditable(tooth.fdi)}
-                          tabStop={tabStop === tooth.fdi}
-                          onHover={onHover}
-                          onPointerDown={handlePointerDown}
-                          onPointerMove={handlePointerMove}
-                          onPointerEnd={handlePointerEnd}
-                          onActivate={activate}
-                          selected={selected === tooth.fdi}
-                          painting={!!brush}
-                          onFocus={setRoving}
-                        />
-                      </div>
-                    );
-                  })}
+                          <ToothButton
+                            tooth={tooth}
+                            entry={entry}
+                            numbering={numbering}
+                            label={toothDescription(
+                              tooth,
+                              entry,
+                              crownStages.get(tooth.fdi),
+                            )}
+                            crownStage={crownStages.get(tooth.fdi)}
+                            hovered={hovered === tooth.fdi}
+                            readOnly={readOnly || !isEditable(tooth.fdi)}
+                            tabStop={tabStop === tooth.fdi}
+                            onHover={onHover}
+                            onPointerDown={handlePointerDown}
+                            onPointerMove={handlePointerMove}
+                            onPointerEnd={handlePointerEnd}
+                            onActivate={activate}
+                            selected={selected === tooth.fdi}
+                            painting={!!brush}
+                            onFocus={setRoving}
+                          />
+                        </Fragment>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              </Fragment>
             );
           })}
         </div>
@@ -373,14 +420,31 @@ export function ToothChart({
       {!readOnly && (
         <p
           aria-live="polite"
-          className="mt-auto flex items-center gap-2 border-t border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-600 print:hidden"
+          className={cn(
+            "flex min-h-12 items-center gap-2 border-t border-(--dental-line) bg-white px-4 py-2 text-[13px] font-medium text-(--dental-secondary) print:hidden",
+            selected && !brush && "@max-[580px]:sr-only",
+          )}
         >
           {brush ? (
             <BrushIcon aria-hidden="true" className="size-3.5 shrink-0" />
           ) : (
             <MousePointer2 aria-hidden="true" className="size-3.5 shrink-0" />
           )}
-          {caption}
+          <span className="min-w-0 grow">{caption}</span>
+          <span
+            aria-hidden="true"
+            className="hidden shrink-0 items-center gap-1 text-xs @2xl:inline-flex"
+          >
+            {["←", "↑", "↓", "→"].map((key) => (
+              <kbd
+                key={key}
+                className="flex size-5 items-center justify-center rounded border border-slate-200 bg-slate-50 font-sans"
+              >
+                {key}
+              </kbd>
+            ))}
+            <span className="pl-1">{t("chart_nav")}</span>
+          </span>
         </p>
       )}
     </div>

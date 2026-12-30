@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { memo } from "react";
 
 import { cn } from "@/lib/cn";
@@ -6,6 +5,7 @@ import type { ToothChartEntry } from "@/lib/chart";
 import { UNKNOWN_MARKER, markerById } from "@/lib/markers";
 import { formatToothNumber, type Numbering, type Tooth } from "@/lib/teeth";
 
+import { FindingCode } from "./FindingCode";
 import { ToothGlyph } from "./ToothGlyph";
 
 export interface ToothButtonProps {
@@ -49,9 +49,6 @@ export const ToothButton = memo(function ToothButton({
 }: ToothButtonProps) {
   const marks = entry?.marks ?? [];
   const markers = marks.map((id) => markerById(id) ?? UNKNOWN_MARKER);
-  const primary = markers[0];
-  const accent = primary?.text ?? "var(--color-primary-800, #065f46)";
-  const background = primary?.fill ?? "var(--color-primary-100, #d1fae5)";
   return (
     <button
       type="button"
@@ -62,11 +59,11 @@ export const ToothButton = memo(function ToothButton({
       tabIndex={tabStop ? 0 : -1}
       title={label}
       className={cn(
-        "flex w-(--tooth-size) shrink-0 touch-manipulation items-center gap-0.5 rounded-md px-0.5 py-1 select-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#10b981)] focus-visible:outline-none",
+        "flex w-(--tooth-size) shrink-0 touch-manipulation items-center gap-1 rounded-[10px] px-0.5 py-1.5 select-none focus-visible:ring-2 focus-visible:ring-(--board-highlight) focus-visible:ring-inset motion-safe:transition-colors",
         tooth.arch === "upper" ? "flex-col" : "flex-col-reverse",
         selected
-          ? "bg-[var(--color-primary-50,#ecfdf5)] ring-2 ring-[var(--color-primary-600,#059669)] ring-inset"
-          : hovered && "bg-gray-100",
+          ? "bg-(--board-current) ring-2 ring-(--board-highlight) ring-inset"
+          : hovered && "bg-(--board-hover)",
         readOnly ? "cursor-default" : "cursor-pointer",
       )}
       onPointerEnter={() => onHover(tooth.fdi)}
@@ -95,33 +92,25 @@ export const ToothButton = memo(function ToothButton({
     >
       <span
         className={cn(
-          "inline-flex h-5 min-w-6 items-center justify-center rounded px-1 text-xs tabular-nums",
-          entry ? "font-bold" : "font-medium text-gray-600",
+          "inline-flex h-6 min-w-7 items-center justify-center rounded-md px-1 text-sm tabular-nums",
+          entry ? "font-bold" : "font-medium",
+          selected &&
+            "bg-(--dental-accent) text-white print:bg-transparent print:text-inherit",
         )}
-        style={
-          entry ? { backgroundColor: background, color: accent } : undefined
-        }
       >
         {formatToothNumber(tooth, numbering)}
       </span>
       <span
-        className="flex h-4 items-center justify-center gap-0.5 text-[10px] leading-none font-bold"
+        className="flex h-4 items-center justify-center gap-px @min-[680px]:gap-0.5"
         aria-hidden="true"
       >
-        {primary ? (
-          <>
-            <span style={{ color: accent }}>{primary.short}</span>
-            {markers.slice(1, 4).map((marker, index) => (
-              <span
-                key={index}
-                className="size-1.5 rounded-full"
-                style={{ backgroundColor: marker.stroke }}
-              />
-            ))}
-          </>
-        ) : entry ? (
-          <Check className="size-3.5" color={accent} strokeWidth={3} />
-        ) : null}
+        {entry && !markers.length && <FindingCode small />}
+        {markers.slice(0, markers.length > 2 ? 1 : 2).map((marker, index) => (
+          <FindingCode key={marks[index]} marker={marker} small />
+        ))}
+        {markers.length > 2 && (
+          <span className="text-[11px] font-bold">+{markers.length - 1}</span>
+        )}
       </span>
       <ToothGlyph
         tooth={tooth}

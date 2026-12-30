@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+
 import { useCrownOptions } from "@/hooks/useCrownOptions";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
@@ -5,7 +7,7 @@ import { rowValue, updateDetail } from "@/lib/group";
 import type { GroupRow } from "@/types/host";
 
 const textClass =
-  "mt-1.5 block w-full resize-y rounded-md border border-gray-300 bg-white px-2.5 py-2 text-sm font-normal text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary-600,#059669)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary-600,#059669)] disabled:bg-gray-100";
+  "mt-1.5 block w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-(--dental-ink) placeholder:text-slate-500 shadow-xs hover:border-slate-400 focus:border-(--dental-ring) focus:outline-none focus:ring-2 focus:ring-(--dental-soft) disabled:bg-slate-100";
 
 /** Write directly into the host row so switching teeth never discards a draft. */
 export function FindingEditor({ row }: { row: GroupRow }) {
@@ -14,12 +16,12 @@ export function FindingEditor({ row }: { row: GroupRow }) {
   const isCrown = rowValue(row, "type") === "crown";
   const shade = row.fields.shade_notes;
   return (
-    <div className="grid gap-3 text-xs font-medium text-gray-700 @xl:grid-cols-2">
+    <div className="grid gap-3 text-[13px] font-semibold @2xl:grid-cols-2">
       {isCrown &&
         !row.fields.crown_stage &&
         !row.fields.crown_material &&
         !shade && (
-          <p className="text-xs font-normal text-gray-600">
+          <p className="text-sm font-normal text-(--dental-secondary)">
             {t("legacy_crown_hint")}
           </p>
         )}
@@ -30,7 +32,7 @@ export function FindingEditor({ row }: { row: GroupRow }) {
           return (
             <fieldset key={key} disabled={field.disabled} className="min-w-0">
               <legend className="mb-1.5">{t(key)}</legend>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex gap-1.5">
                 {options[key].map(({ value, label, shortLabel }) => {
                   if (
                     !field.question.answer_option?.some(
@@ -49,12 +51,19 @@ export function FindingEditor({ row }: { row: GroupRow }) {
                         updateDetail(row, key, active ? "" : value)
                       }
                       className={cn(
-                        "min-h-9 flex-1 rounded-md border px-2 py-1.5 font-medium disabled:cursor-default disabled:opacity-70",
+                        "flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center font-semibold [overflow-wrap:anywhere] disabled:cursor-default disabled:opacity-70",
                         active
-                          ? "border-[var(--color-primary-700,#047857)] bg-[var(--color-primary-50,#ecfdf5)] text-[var(--color-primary-800,#065f46)] ring-1 ring-[var(--color-primary-700,#047857)] ring-inset"
-                          : "border-gray-300 bg-white hover:border-gray-400",
+                          ? "border-(--dental-ring) bg-(--dental-soft) text-(--dental-accent) ring-1 ring-(--dental-ring) ring-inset"
+                          : "border-slate-300 bg-white text-(--dental-secondary) hover:border-(--dental-ring)",
                       )}
                     >
+                      {active && (
+                        <Check
+                          className="hidden size-3.5 shrink-0 @min-[305px]:block"
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                        />
+                      )}
                       {shortLabel}
                     </button>
                   );

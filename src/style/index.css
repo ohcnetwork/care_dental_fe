@@ -8,3 +8,94 @@
    plugin's classes itself. */
 @import "tailwindcss/theme.css" layer(theme) theme(reference);
 @import "tailwindcss/utilities.css" layer(utilities);
+
+/* Viewer choices and chart-specific colors stay inside this renderer.
+   CARE supplies the primary scale, including its accessibility themes. */
+.care-dental-fe {
+  --dental-accent: var(--color-primary-800, #09675f);
+  --dental-ring: var(--color-primary-600, #088477);
+  --dental-soft: var(--color-primary-50, #e5f6f1);
+  --dental-line: #dbe4ec;
+  --dental-ink: #182e43;
+  --dental-secondary: #50647a;
+}
+
+.care-dental-fe button:enabled:not([aria-disabled="true"]),
+.care-dental-fe select:enabled {
+  cursor: pointer;
+}
+.care-dental-fe button:focus-visible,
+.care-dental-fe select:focus-visible {
+  outline: 2px solid var(--dental-ring);
+  outline-offset: 1px;
+}
+.care-dental-fe .dental-board {
+  --board-bg: #f1f6fa;
+  --board-text: #445d75;
+  --board-guide: #c4d3e0;
+  --board-hover: #dfeaf4;
+  --board-current: #d6f2ed;
+  --board-highlight: var(--dental-ring);
+  --board-active-text: var(--dental-accent);
+  --board-edge: #637d96;
+  --board-pulp: #e5c2b8;
+  --board-gap: #596b81;
+  --board-shadow: #223d5521;
+  background: var(--board-bg);
+  color: var(--board-text);
+}
+
+@media screen {
+  .care-dental-fe .dental-board[data-dark] {
+    --board-bg: #142e40;
+    --board-text: #c4d9e6;
+    --board-guide: #385769;
+    --board-hover: #264556;
+    --board-current: #115052;
+    --board-highlight: #58e1c5;
+    --board-active-text: #92ebd9;
+    --board-edge: #889fb6;
+    --board-pulp: #deb6aa;
+    --board-gap: #d1deeb;
+    --board-shadow: #071e2c85;
+  }
+}
+
+.care-dental-fe .dental-tooth {
+  filter: drop-shadow(0 1.5px 1px var(--board-shadow));
+}
+
+/* On narrow screens the arches span two viewports. Snap to either end
+   after a swipe, without adding extra targets for mixed dentition. */
+.care-dental-fe .dental-arches::before,
+.care-dental-fe .dental-arches::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  pointer-events: none;
+}
+.care-dental-fe .dental-arches::before {
+  left: 0;
+  scroll-snap-align: start;
+}
+.care-dental-fe .dental-arches::after {
+  right: 0;
+  scroll-snap-align: end;
+}
+
+@media print {
+  .care-dental-fe .dental-board {
+    --board-bg: white;
+    --board-text: #1d3245;
+  }
+  /* Leave transient editor highlights out of the printed record. */
+  .care-dental-fe .dental-board button[data-tooth] {
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+  }
+  .care-dental-fe .dental-tooth {
+    filter: none;
+  }
+}

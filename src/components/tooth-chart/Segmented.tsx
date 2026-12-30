@@ -40,7 +40,7 @@ export function Segmented<T extends string>({
         disabled={disabled}
         value={value}
         onChange={(event) => onChange(event.target.value as T)}
-        className="h-9 max-w-24 rounded-md border border-gray-200 bg-white px-1 text-xs font-medium @2xl:hidden"
+        className="h-9 max-w-24 rounded-lg border border-(--dental-line) bg-white px-1 text-[13px] font-semibold @max-[600px]:max-w-none @max-[600px]:min-w-0 @max-[600px]:flex-1 @max-[600px]:px-2 @3xl:hidden"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -51,7 +51,7 @@ export function Segmented<T extends string>({
       <div
         role="radiogroup"
         aria-label={ariaLabel}
-        className="hidden gap-0.5 rounded-lg bg-gray-100 p-1 @2xl:inline-flex"
+        className="hidden gap-0.5 rounded-[10px] bg-slate-100 p-1 @3xl:inline-flex"
       >
         {options.map((option, index) => {
           const selected = option.value === value;
@@ -70,10 +70,10 @@ export function Segmented<T extends string>({
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
                 "font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:outline-none focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-60",
-                "rounded-md px-2.5 py-1.5 text-xs",
+                "min-h-9 rounded-lg px-3 py-1.5 text-[13px]",
                 selected
-                  ? "bg-white text-gray-900 shadow-sm"
-                  : "text-gray-600 hover:text-gray-950",
+                  ? "bg-white text-(--dental-ink) shadow-xs ring-1 ring-slate-200/75"
+                  : "text-(--dental-secondary) hover:bg-slate-200",
               )}
             >
               {option.label}
