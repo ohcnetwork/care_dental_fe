@@ -80,9 +80,11 @@ export function ChartSummary({
 
   return (
     <ul
+      aria-label={t("findings")}
+      tabIndex={readOnly ? 0 : undefined}
       className={cn(
-        "divide-y divide-slate-100 print:overflow-visible",
-        !readOnly && "overflow-y-auto",
+        "min-h-0 divide-y divide-slate-100 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--dental-ring) print:max-h-none print:overflow-visible",
+        readOnly && "@max-4xl:max-h-[clamp(14rem,45dvh,26rem)]",
       )}
     >
       {groups.map(([tooth, group]) => {
@@ -93,8 +95,10 @@ export function ChartSummary({
             onPointerEnter={() => onHover(tooth.fdi)}
             onPointerLeave={() => onHover(null)}
             className={cn(
-              "group relative flex break-inside-avoid items-start gap-3 px-4 py-3.5",
-              !readOnly && "focus-within:bg-slate-50 hover:bg-slate-50",
+              "group relative flex break-inside-avoid items-start gap-3 px-4",
+              readOnly
+                ? "py-2.5"
+                : "py-3.5 focus-within:bg-slate-50 hover:bg-slate-50",
             )}
           >
             <span className="flex size-10 shrink-0 items-center justify-center self-center rounded-xl bg-slate-100 text-base font-bold tabular-nums group-hover:bg-(--dental-soft) group-hover:text-(--dental-accent)">

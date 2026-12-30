@@ -324,14 +324,14 @@ export default function ToothChartInput({
                 onClose={closePanel}
               />
             )}
+            {/* Let the chart determine the row height in both viewing modes. */}
             <div
               className={cn(
                 selected ? "hidden print:block" : "flex flex-col",
-                !readOnly &&
-                  "@4xl:h-0 @4xl:min-h-full print:h-auto print:min-h-0",
+                "@4xl:h-0 @4xl:min-h-full print:h-auto print:min-h-0",
               )}
             >
-              <div className="flex min-h-16 items-center justify-between gap-2 border-b border-(--dental-line) px-4 py-2.5">
+              <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-(--dental-line) px-4 py-2.5">
                 <h4 className="flex flex-wrap items-center gap-2 text-base font-bold tracking-tight">
                   {t("findings")}
                   <span className="hidden print:inline">
