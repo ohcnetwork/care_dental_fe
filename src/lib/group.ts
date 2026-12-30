@@ -1,5 +1,6 @@
 import en from "../../public/locale/en.json";
 import type {
+  GroupField,
   GroupInputProps,
   GroupQuestionDefinition,
   GroupRow,
@@ -7,7 +8,14 @@ import type {
 } from "../types/host";
 import { parseEntries, type ToothChartEntry } from "./chart";
 import { MARKERS } from "./markers";
-import { TEETH } from "./teeth";
+import {
+  SURFACES,
+  supportsSurfaces,
+  surfacesFor,
+  type Surface,
+} from "./surfaces";
+import { TEETH, toothByFdi } from "./teeth";
+import { FINDING_CODES, SURFACE_CODES, TOOTH_CODES } from "./terminology";
 
 export const CROWN_STAGES = ["preparation", "placement"] as const;
 export const CROWN_MATERIALS = ["ceramic", "zirconium", "metal"] as const;
@@ -18,7 +26,11 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
     text: en.tooth,
     type: "choice",
     required: true,
-    answer_option: TEETH.map(({ fdi }) => ({ value: fdi, display: fdi })),
+    answer_option: TEETH.map(({ fdi }) => ({
+      value: fdi,
+      display: fdi,
+      code: TOOTH_CODES[fdi],
+    })),
   },
   {
     link_id: "type",
@@ -26,11 +38,12 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
     type: "choice",
     answer_option: MARKERS.map(({ id }) => ({
       value: id,
+      code: FINDING_CODES[id],
       display: en[`marker_${id}` as keyof typeof en],
     })),
   },
   // CARE evaluates enable_when against the root response on submission.
-  // Apply the crown condition within each row in the editor and validator.
+  // Apply finding-specific conditions within each row in the editor and validator.
   {
     link_id: "crown_stage",
     text: en.crown_stage,
@@ -50,6 +63,20 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
     })),
   },
   { link_id: "shade_notes", text: en.shade_notes, type: "text" },
+  {
+    link_id: "surfaces",
+    text: en.surfaces,
+    type: "choice",
+    repeats: true,
+    answer_option: SURFACES.map((value) => ({
+      value,
+      code: SURFACE_CODES[value],
+      display:
+        value === "B" || value === "L"
+          ? en[`surface_${value}_option`]
+          : en[`surface_${value}`],
+    })),
+  },
 ];
 
 type Fields = GroupInputProps["fields"];
@@ -85,6 +112,80 @@ export function updateDetail(row: GroupRow, key: DetailKey, value: string) {
   )
     return;
   row.onChange({ [key]: stringAnswer(value) });
+}
+
+export interface SurfaceUpdate {
+  tooth: string;
+  mark: string;
+  surfaces: readonly Surface[];
+}
+
+export function surfaceOptions(
+  field: GroupField | null | undefined,
+  fdi?: string,
+  mark?: string,
+): Surface[] {
+  const tooth = fdi && toothByFdi(fdi);
+  if (
+    !tooth ||
+    !supportsSurfaces(mark) ||
+    !field ||
+    field.hidden ||
+    field.question.type !== "choice" ||
+    !field.question.repeats
+  )
+    return [];
+  return surfacesFor(tooth).filter((surface) =>
+    field.question.answer_option?.some(({ value }) => value === surface),
+  );
+}
+
+/** Only explicit surfaces on this finding count, regardless of other rows. */
+export function rowSurfaces(row: GroupRow): Surface[] {
+  const field = row.fields.surfaces;
+  const options = surfaceOptions(
+    field,
+    rowValue(row, "tooth"),
+    rowValue(row, "type"),
+  );
+  return options.filter((surface) =>
+    field?.response.values.some(({ value }) => value === surface),
+  );
+}
+
+function surfaceAnswer(
+  field: GroupField | null,
+  { tooth, mark, surfaces }: SurfaceUpdate,
+) {
+  const options = surfaceOptions(field, tooth, mark);
+  if (
+    field?.disabled ||
+    !options.length ||
+    surfaces.some((s) => !options.includes(s))
+  )
+    return;
+  return {
+    values: options
+      .filter((s) => surfaces.includes(s))
+      .map((value) => ({ type: "string", value })),
+  };
+}
+
+export function updateSurfaces(
+  row: GroupRow,
+  surfaces: readonly Surface[],
+): void {
+  const tooth = rowValue(row, "tooth");
+  const mark = rowValue(row, "type");
+  if (
+    !tooth ||
+    !mark ||
+    row.fields.tooth?.disabled ||
+    row.fields.type?.disabled
+  )
+    return;
+  const answer = surfaceAnswer(row.fields.surfaces, { tooth, mark, surfaces });
+  if (answer) row.onChange({ surfaces: answer });
 }
 
 export function chartTeeth(fields: Fields) {
@@ -145,14 +246,18 @@ export function updateChartRows(
   next: readonly ToothChartEntry[],
   addRow: GroupInputProps["addRow"],
   previous: readonly ToothChartEntry[] = chartEntries(rows),
+  detail?: SurfaceUpdate,
 ) {
   for (const { fdi } of chartTeeth(fields)) {
-    if (!toothIsEditable(fields, rows, fdi)) continue;
     const entry = next.find(({ tooth }) => tooth === fdi);
     const before = previous.find(({ tooth }) => tooth === fdi);
     const marks = entry?.marks ?? [];
     const previousMarks = before?.marks ?? [];
+    const surfaceEdit =
+      detail?.tooth === fdi && marks.includes(detail.mark) ? detail : undefined;
+    if (!toothIsEditable(fields, rows, fdi, surfaceEdit?.mark)) continue;
     if (
+      !surfaceEdit &&
       !!entry === !!before &&
       marks.length === previousMarks.length &&
       marks.every((mark, index) => mark === previousMarks[index])
@@ -168,20 +273,31 @@ export function updateChartRows(
       (row) => !desired.includes(rowValue(row, "type")),
     );
     for (const type of desired) {
-      if (current.some((row) => rowValue(row, "type") === type)) continue;
+      const existing = current.find((row) => rowValue(row, "type") === type);
+      if (existing) {
+        if (surfaceEdit && type === surfaceEdit.mark)
+          updateSurfaces(existing, surfaceEdit.surfaces);
+        continue;
+      }
       if (type && !fields.type) continue;
       const plainIndex = obsolete.findIndex(
         (row) => row.fields.type && !rowValue(row, "type"),
       );
-      if (plainIndex !== -1) {
-        const [plain] = obsolete.splice(plainIndex, 1);
-        plain.onChange({ type: stringAnswer(type) });
-      } else {
-        addRow({
-          tooth: stringAnswer(fdi),
-          ...(fields.type ? { type: stringAnswer(type) } : {}),
-        });
+      const plain =
+        plainIndex === -1 ? undefined : obsolete.splice(plainIndex, 1)[0];
+      const patch: Parameters<GroupRow["onChange"]>[0] = fields.type
+        ? { type: stringAnswer(type) }
+        : {};
+      if (surfaceEdit && type === surfaceEdit.mark) {
+        const answer = surfaceAnswer(
+          (plain?.fields ?? fields).surfaces,
+          surfaceEdit,
+        );
+        if (!answer) continue;
+        patch.surfaces = answer;
       }
+      if (plain) plain.onChange(patch);
+      else addRow({ tooth: stringAnswer(fdi), ...patch });
     }
     for (const row of obsolete) row.remove();
   }

@@ -10,10 +10,13 @@ import {
   TOOTH_CHART_SCHEMA,
   chartEntries,
   chartTeeth,
+  rowSurfaces,
   rowValue,
+  surfaceOptions,
   toothIsEditable,
   updateChartRows,
   updateDetail,
+  updateSurfaces,
 } from "./group";
 
 type Updates = Record<string, Partial<QuestionnaireResponse>>;
@@ -79,12 +82,14 @@ test("the original tooth and finding choices remain compatible when adding crown
       ["crown_stage", "choice"],
       ["crown_material", "choice"],
       ["shade_notes", "text"],
+      ["surfaces", "choice"],
     ],
   );
   assert.ok(
     TOOTH_CHART_SCHEMA.every(
       (field) =>
-        !field.repeats && !!field.required === (field.link_id === "tooth"),
+        !!field.repeats === (field.link_id === "surfaces") &&
+        !!field.required === (field.link_id === "tooth"),
     ),
   );
   const fields = fieldsFor();
@@ -102,11 +107,110 @@ test("the original tooth and finding choices remain compatible when adding crown
     "extract",
   ]);
   assert.deepEqual(options("crown_stage"), ["preparation", "placement"]);
+  assert.deepEqual(options("surfaces"), ["M", "O", "I", "D", "B", "L"]);
   assert.deepEqual(options("crown_material"), [
     "ceramic",
     "zirconium",
     "metal",
   ]);
+});
+
+test("surfaces stay with a single finding and can be cleared without affecting its note", () => {
+  const [caries, filled] = harness([
+    ["16", "caries"],
+    ["16", "filled"],
+  ]).rows;
+  assert.deepEqual(rowSurfaces(caries), []);
+  updateDetail(caries, "note", "Review");
+  updateSurfaces(caries, ["D", "O", "M", "D"]);
+  updateSurfaces(filled, ["B"]);
+  assert.deepEqual(caries.fields.surfaces!.response.values, [
+    { type: "string", value: "M" },
+    { type: "string", value: "O" },
+    { type: "string", value: "D" },
+  ]);
+  assert.deepEqual(rowSurfaces(caries), ["M", "O", "D"]);
+  updateSurfaces(caries, []);
+  assert.deepEqual(caries.fields.surfaces!.response.values, []);
+  assert.equal(rowValue(caries, "note"), "Review");
+  assert.deepEqual(rowSurfaces(filled), ["B"]);
+});
+
+test("surface choices honor the saved schema, anatomy and field permissions", () => {
+  const [row, crown] = harness([
+    ["51", "filled"],
+    ["26", "crown"],
+  ]).rows;
+  const field = row.fields.surfaces!;
+  field.question.answer_option = [
+    { value: "M" },
+    { value: "I" },
+    { value: "O" },
+  ];
+  assert.deepEqual(surfaceOptions(field, "51", "filled"), ["M", "I"]);
+  updateSurfaces(row, ["I"]);
+  row.onChange = crown.onChange = () => assert.fail("unexpected write");
+  updateSurfaces(crown, ["O"]);
+  updateSurfaces(row, ["O"]);
+  updateSurfaces(row, ["D"]);
+  field.disabled = true;
+  updateSurfaces(row, []);
+  assert.deepEqual(rowSurfaces(row), ["I"]);
+  field.disabled = false;
+  field.hidden = true;
+  updateSurfaces(row, ["M"]);
+  assert.deepEqual(rowSurfaces(row), []);
+  row.fields.surfaces = null;
+  updateSurfaces(row, ["M"]);
+  assert.deepEqual(rowSurfaces(row), []);
+});
+
+test("one change can promote a selection and add exact surfaces, or create a new finding", () => {
+  const state = harness([["52"]]);
+  const plain = state.rows[0];
+  updateDetail(plain, "note", "Follow up");
+  const next = [{ tooth: "52", marks: ["caries"] }];
+  const detail = { tooth: "52", mark: "caries", surfaces: ["I", "M"] as const };
+  updateChartRows(
+    fieldsFor(),
+    state.rows,
+    next,
+    state.addRow,
+    chartEntries(state.rows),
+    detail,
+  );
+  assert.equal(state.rows[0], plain);
+  assert.deepEqual(rowSurfaces(plain), ["M", "I"]);
+  assert.equal(rowValue(plain, "note"), "Follow up");
+  updateChartRows(
+    fieldsFor(),
+    state.rows,
+    [{ tooth: "52", marks: ["caries", "filled"] }],
+    state.addRow,
+    next,
+    { tooth: "52", mark: "filled", surfaces: ["L"] },
+  );
+  assert.deepEqual(rowSurfaces(state.rows[1]), ["L"]);
+  assert.deepEqual(rowSurfaces(plain), ["M", "I"]);
+});
+
+test("unavailable surface writes never remove the original plain selection", () => {
+  const state = harness([["51"]]);
+  const fields = fieldsFor();
+  fields.surfaces = state.rows[0].fields.surfaces = null;
+  const next = [{ tooth: "51", marks: ["caries"] }];
+  updateChartRows(
+    fields,
+    state.rows,
+    next,
+    state.addRow,
+    chartEntries(state.rows),
+    { tooth: "51", mark: "caries", surfaces: ["M"] },
+  );
+  assert.deepEqual(chartEntries(state.rows), [{ tooth: "51" }]);
+  updateChartRows(fields, state.rows, next, state.addRow);
+  assert.deepEqual(chartEntries(state.rows), next);
+  assert.deepEqual(rowSurfaces(state.rows[0]), []);
 });
 
 test("notes survive the first finding and crown details stay on their own row", () => {

@@ -7,6 +7,8 @@ import type {
 } from "../types/host";
 import { PLUGIN_SLUG } from "./constants";
 import { TOOTH_CHART_SCHEMA } from "./group";
+import { supportsSurfaces, surfacesFor } from "./surfaces";
+import { toothByFdi } from "./teeth";
 
 export const validateToothChart: NonNullable<
   RegisteredGroupDefinition["validate"]
@@ -39,6 +41,20 @@ export const validateToothChart: NonNullable<
           report("error_text");
         const answers = response?.values ?? [];
         if (!answers.length) continue; // Required fields are checked by CARE.
+        if (key === "surfaces") {
+          const tooth = toothByFdi(values.tooth);
+          const allowed = new Set<unknown>(
+            tooth && supportsSurfaces(values.type)
+              ? surfacesFor(tooth).filter((s) =>
+                  child.answer_option?.some(({ value }) => value === s),
+                )
+              : [],
+          );
+          // Removing accepted options also rejects duplicate surfaces.
+          if (!answers.every(({ value }) => allowed.delete(value)))
+            report("error_surfaces");
+          continue;
+        }
         const value = answers[0].value;
         const choice = child.type === "choice";
         if (
@@ -75,6 +91,7 @@ type ErrorKey =
   | "error_choice"
   | "error_duplicate_finding"
   | "error_crown_only"
+  | "error_surfaces"
   | "error_text";
 
 function translate(key: ErrorKey): string {

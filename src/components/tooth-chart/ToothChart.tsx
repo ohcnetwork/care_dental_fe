@@ -16,6 +16,12 @@ import {
   type Brush,
   type ToothChartEntry,
 } from "@/lib/chart";
+import {
+  SURFACES,
+  supportsSurfaces,
+  type Surface,
+  type FindingSurfaces,
+} from "@/lib/surfaces";
 import { CHART_ROWS, type Numbering, type Tooth } from "@/lib/teeth";
 
 import { ToothButton } from "./ToothButton";
@@ -24,6 +30,9 @@ export interface ToothChartProps {
   entries: readonly ToothChartEntry[];
   teeth: readonly Tooth[];
   crownStages: ReadonlyMap<string, string>;
+  surfaces: ReadonlyMap<string, FindingSurfaces>;
+  previewSurfaces?: Surface[];
+  canPickSurfaces: boolean;
   isEditable: (tooth: string) => boolean;
   brush: Brush | null;
   selected?: string;
@@ -33,8 +42,8 @@ export interface ToothChartProps {
   readOnly: boolean;
   hovered: string | null;
   onHover: (tooth: string | null) => void;
-  onSelect: (code: string) => void;
-  onPaint: (codes: string[], mark: Brush) => void;
+  onSelect: (code: string, surface?: Surface) => void;
+  onPaint: (codes: string[], mark: Brush, surface?: Surface) => void;
 }
 
 interface RowSpec {
@@ -86,10 +95,18 @@ function toothFromEvent(target: EventTarget | null): string | null {
   return target.closest<HTMLElement>("[data-tooth]")?.dataset.tooth ?? null;
 }
 
+function surfaceFromEvent(target: EventTarget) {
+  const code = target instanceof Element && target.getAttribute("data-surface");
+  return SURFACES.find((s) => s === code);
+}
+
 export function ToothChart({
   entries,
   teeth,
   crownStages,
+  surfaces,
+  previewSurfaces,
+  canPickSurfaces,
   isEditable,
   brush,
   numbering,
@@ -109,6 +126,8 @@ export function ToothChart({
   const [viewingLeft, setViewingLeft] = useState(false);
   // A stroke is a local preview until pointer-up. The host gets a single
   // change set and the side panel stays put while the pointer travels.
+  const pickable = canPickSurfaces && (!brush || supportsSurfaces(brush));
+  const initialSurface = useRef<Surface | undefined>(undefined);
   const [stroke, setStroke] = useState<string[]>([]);
   const displayed =
     brush && stroke.length
@@ -144,10 +163,11 @@ export function ToothChart({
     visibleRows.some((row) => row.teeth.some((tooth) => tooth.fdi === roving));
   const tabStop = rovingVisible ? roving : firstVisible;
 
-  function activate(tooth: string) {
+  function activate(tooth: string, target: EventTarget) {
     if (readOnly || !isEditable(tooth)) return;
-    if (brush) onPaint([tooth], brush);
-    else onSelect(tooth);
+    const region = pickable ? surfaceFromEvent(target) : undefined;
+    if (brush) onPaint([tooth], brush, region);
+    else onSelect(tooth, region);
   }
 
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
@@ -161,6 +181,11 @@ export function ToothChart({
       return;
     const tooth = event.currentTarget.dataset.tooth;
     if (!tooth || !isEditable(tooth)) return;
+    // Pointer capture retargets pointerup to the button, so remember the
+    // precise region on press. A multi-tooth stroke stays a whole-tooth action.
+    initialSurface.current = pickable
+      ? surfaceFromEvent(event.target)
+      : undefined;
     setStroke([tooth]);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -180,7 +205,11 @@ export function ToothChart({
   function handlePointerEnd(event: React.PointerEvent<HTMLButtonElement>) {
     if (!stroke.length) return;
     if (!readOnly && brush && event.type === "pointerup")
-      onPaint(stroke, brush);
+      onPaint(
+        stroke,
+        brush,
+        stroke.length === 1 ? initialSurface.current : undefined,
+      );
     setStroke([]);
   }
 
@@ -285,12 +314,13 @@ export function ToothChart({
         captionTooth,
         entryFor(displayed, captionTooth.fdi),
         crownStages.get(captionTooth.fdi),
+        surfaces.get(captionTooth.fdi),
       )
     : readOnly
       ? ""
       : brush
-        ? t("brush_hint")
-        : t("inspect_hint");
+        ? t(pickable ? "surface_paint_hint" : "brush_hint")
+        : t(pickable ? "surface_inspect_hint" : "inspect_hint");
 
   return (
     <div
@@ -390,8 +420,16 @@ export function ToothChart({
                               tooth,
                               entry,
                               crownStages.get(tooth.fdi),
+                              surfaces.get(tooth.fdi),
                             )}
                             crownStage={crownStages.get(tooth.fdi)}
+                            surfaces={surfaces.get(tooth.fdi)}
+                            previewSurfaces={
+                              selected === tooth.fdi
+                                ? previewSurfaces
+                                : undefined
+                            }
+                            pickable={pickable}
                             hovered={hovered === tooth.fdi}
                             readOnly={readOnly || !isEditable(tooth.fdi)}
                             tabStop={tabStop === tooth.fdi}

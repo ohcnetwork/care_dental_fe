@@ -3,20 +3,57 @@ import { Check } from "lucide-react";
 import { useCrownOptions } from "@/hooks/useCrownOptions";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
-import { rowValue, updateDetail } from "@/lib/group";
+import {
+  rowSurfaces,
+  rowValue,
+  surfaceOptions,
+  updateDetail,
+  updateSurfaces,
+} from "@/lib/group";
+import { supportsSurfaces } from "@/lib/surfaces";
+import type { Tooth } from "@/lib/teeth";
 import type { GroupRow } from "@/types/host";
+
+import { SurfacePicker } from "./SurfacePicker";
 
 const textClass =
   "mt-1.5 block w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-(--dental-ink) placeholder:text-slate-500 shadow-xs hover:border-slate-400 focus:border-(--dental-ring) focus:outline-none focus:ring-2 focus:ring-(--dental-soft) disabled:bg-slate-100";
 
 /** Write directly into the host row so switching teeth never discards a draft. */
-export function FindingEditor({ row }: { row: GroupRow }) {
+export function FindingEditor({
+  row,
+  tooth,
+  editable,
+}: {
+  row: GroupRow;
+  tooth: Tooth;
+  editable: boolean;
+}) {
   const { t } = useTranslation();
   const options = useCrownOptions();
-  const isCrown = rowValue(row, "type") === "crown";
+  const mark = rowValue(row, "type");
+  const isCrown = mark === "crown";
+  const field = row.fields.surfaces;
+  const surfaces = surfaceOptions(field, tooth.fdi, mark);
   const shade = row.fields.shade_notes;
   return (
     <div className="grid gap-3 text-[13px] font-semibold @2xl:grid-cols-2">
+      {supportsSurfaces(mark) &&
+        !field?.hidden &&
+        (surfaces.length ? (
+          <SurfacePicker
+            tooth={tooth}
+            mark={mark}
+            value={rowSurfaces(row)}
+            options={surfaces}
+            disabled={!editable || field?.disabled}
+            onChange={(next) => updateSurfaces(row, next)}
+          />
+        ) : (
+          <p className="text-sm font-normal text-(--dental-secondary)">
+            {t("legacy_surface_hint")}
+          </p>
+        ))}
       {isCrown &&
         !row.fields.crown_stage &&
         !row.fields.crown_material &&
@@ -91,7 +128,7 @@ export function FindingEditor({ row }: { row: GroupRow }) {
         {t("notes")}
         <textarea
           className={textClass}
-          rows={isCrown ? 2 : 3}
+          rows={isCrown || supportsSurfaces(mark) ? 2 : 3}
           disabled={row.fields.tooth?.disabled}
           placeholder={t("note_placeholder")}
           value={rowValue(row, "note") ?? ""}

@@ -4,14 +4,16 @@ import { useState } from "react";
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
-import { rowValue } from "@/lib/group";
+import { rowValue, rowSurfaces, surfaceOptions } from "@/lib/group";
 import { MARKERS, markerById, UNKNOWN_MARKER } from "@/lib/markers";
+import { supportsSurfaces, type Surface } from "@/lib/surfaces";
 import { formatToothNumber, type Numbering, type Tooth } from "@/lib/teeth";
 import type { GroupRow } from "@/types/host";
 
 import { ConfirmButton } from "./ConfirmButton";
 import { FindingCode } from "./FindingCode";
 import { FindingEditor } from "./FindingEditor";
+import { SurfacePicker } from "./SurfacePicker";
 
 interface ToothPanelProps {
   tooth: Tooth;
@@ -19,6 +21,9 @@ interface ToothPanelProps {
   mark?: string;
   numbering: Numbering;
   available: string[];
+  surfaceChoices: Surface[];
+  pending?: Surface[];
+  onPick: (codes?: Surface[]) => void;
   editable: boolean;
   onAdd: (mark: string) => void;
   onSelect: (mark?: string) => void;
@@ -32,6 +37,9 @@ export function ToothPanel({
   mark,
   numbering,
   available,
+  surfaceChoices,
+  pending,
+  onPick,
   editable,
   onAdd,
   onSelect,
@@ -49,6 +57,11 @@ export function ToothPanel({
       available.includes(item.id) &&
       !rows.some((other) => rowValue(other, "type") === item.id),
   );
+  const surfaceMarkers = MARKERS.filter(
+    (item) => supportsSurfaces(item.id) && available.includes(item.id),
+  );
+  const canPick =
+    editable && !!surfaceChoices.length && !!surfaceMarkers.length;
   const removeLabel = current
     ? t("remove_mark_from_tooth", { mark: markerName(current), tooth: number })
     : t("remove_tooth", { tooth: number });
@@ -84,10 +97,78 @@ export function ToothPanel({
         </button>
       </div>
       <div className="space-y-4 p-4">
-        {adding || !row ? (
+        {pending && canPick ? (
+          <>
+            <SurfacePicker
+              tooth={tooth}
+              value={pending}
+              options={surfaceChoices}
+              onChange={onPick}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <h5 className="text-sm font-semibold">{t("apply_surfaces")}</h5>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded p-1 text-xs font-medium text-(--dental-secondary) hover:bg-slate-100"
+                onClick={() => onPick()}
+              >
+                <ChevronLeft aria-hidden="true" className="size-4" />
+                {t("back")}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {surfaceMarkers.map((marker) => {
+                const existing = rows.find(
+                  (r) => rowValue(r, "type") === marker.id,
+                );
+                const target =
+                  existing ?? rows.find((r) => !rowValue(r, "type"));
+                const field = target?.fields.surfaces;
+                const allowed = target
+                  ? surfaceOptions(field ?? null, tooth.fdi, marker.id)
+                  : surfaceChoices;
+                const codes = existing ? rowSurfaces(existing).join("") : "";
+                return (
+                  <button
+                    type="button"
+                    key={marker.id}
+                    aria-label={markerName(marker.id)}
+                    disabled={
+                      !pending.length ||
+                      !!field?.disabled ||
+                      pending.some((s) => !allowed.includes(s))
+                    }
+                    className="flex min-h-12 flex-wrap items-center gap-2 rounded-lg border border-(--dental-line) p-2 text-[13px] font-semibold enabled:hover:border-(--dental-ring) disabled:opacity-50"
+                    onClick={() => {
+                      setAdding(false);
+                      onAdd(marker.id);
+                    }}
+                  >
+                    <FindingCode marker={marker} />
+                    {markerName(marker.id)}
+                    {codes && (
+                      <span className="text-xs text-(--dental-secondary)">
+                        {codes}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : adding || !row ? (
           <>
             <div className="flex items-center justify-between gap-2">
               <h5 className="text-sm font-semibold">{t("add_finding")}</h5>
+              {canPick && (
+                <button
+                  type="button"
+                  className="rounded px-1.5 py-1 text-[13px] font-semibold text-(--dental-accent) hover:bg-(--dental-soft)"
+                  onClick={() => onPick([])}
+                >
+                  {t("surface_picker")}
+                </button>
+              )}
               {row && (
                 <button
                   type="button"
@@ -171,7 +252,7 @@ export function ToothPanel({
               )}
             </div>
             <fieldset disabled={!editable} className="min-w-0">
-              <FindingEditor row={row} />
+              <FindingEditor row={row} tooth={tooth} editable={editable} />
             </fieldset>
             <div className="flex items-center justify-between gap-2 border-t border-(--dental-line) pt-3">
               {editable && (

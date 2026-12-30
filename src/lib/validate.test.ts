@@ -87,6 +87,49 @@ test("stage and material do not make duplicate crown findings distinct", () => {
   assert.equal(duplicate.validate()[0].question_id, "chart");
 });
 
+test("multi-surface findings validate per tooth, finding and saved option list", () => {
+  const fixture = form([
+    ["16", "caries"],
+    ["16", "filled"],
+    ["51", "caries"],
+    ["12", "crown"],
+    ["11"],
+  ]);
+  const rows = fixture.responses.chart.sub_results!;
+  const set = (index: number, ...values: unknown[]) => {
+    rows[index].find((answer) => answer.question_id === "surfaces")!.values =
+      values.map((value) => ({ type: "string", value }));
+  };
+  set(0, "M", "O", "D");
+  set(1, "L", "B");
+  set(2, "M", "I");
+  assert.deepEqual(fixture.validate(), []);
+  for (const [index, ...values] of [
+    [1, "I"],
+    [1, "D", "D"],
+    [1, "unknown"],
+    [1, 42],
+    [2, "O"],
+    [3, "M"],
+    [4, "D"],
+  ] as const) {
+    set(index, ...values);
+    const errors = fixture.validate();
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].question_id, "surfaces");
+    assert.deepEqual(errors[0].response_path, [
+      ...fixture.path,
+      { questionId: "chart", rowIndex: index },
+    ]);
+    set(index);
+  }
+  const field = fixture.question.questions!.find(
+    (child) => child.id === "surfaces",
+  )!;
+  field.answer_option = [{ value: "M" }, { value: "O" }];
+  assert.equal(fixture.validate()[0].question_id, "surfaces");
+});
+
 test("invalid or misplaced details identify the correct row and child", () => {
   const invalid: [SavedRow, string][] = [
     [["11", "crown", "unknown"], "crown_stage"],

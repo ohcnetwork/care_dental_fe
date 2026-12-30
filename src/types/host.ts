@@ -10,6 +10,7 @@ export interface Code {
 
 export interface Question {
   id: string;
+  code?: Code;
   link_id: string;
   text: string;
   description?: string;
@@ -33,7 +34,7 @@ export interface Question {
   read_only?: boolean;
   repeats?: boolean;
   questions?: Question[];
-  answer_option?: { value: string; display?: string }[];
+  answer_option?: { value: string; display?: string; code?: Code }[];
   enable_when?: ({ question: string } & (
     | {
         operator: "greater" | "less" | "greater_or_equals" | "less_or_equals";

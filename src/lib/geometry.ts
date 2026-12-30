@@ -1,3 +1,4 @@
+import type { Surface } from "./surfaces";
 import type { Tooth } from "./teeth";
 import { TOOTH_GEOMETRY } from "./toothGeometry";
 
@@ -17,5 +18,20 @@ export function geometryFor(tooth: Tooth) {
     return parts.join(" ");
   }
 
-  return { side, occlusal, transform };
+  /** Labels sit outside the transformed group so letters stay upright.
+   * Each outer label sits midway between the inner and outer ellipses. */
+  function surfaceLabel(code: Surface): [number, number] {
+    const [cx, cy, rx, ry, innerX, innerY] = occlusal.wheel;
+    const [x, y, width, height] = occlusal.viewBox;
+    const dx = (rx + innerX) / 2;
+    const dy = (ry + innerY) / 2;
+    const px = cx + (code === "M" ? dx : code === "D" ? -dx : 0);
+    const py = cy + (code === "L" ? dy : code === "B" ? -dy : 0);
+    return [
+      tooth.side === "left" ? 2 * x + width - px : px,
+      lower ? 2 * y + height - py : py,
+    ];
+  }
+
+  return { side, occlusal, transform, surfaceLabel };
 }

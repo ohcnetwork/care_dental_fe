@@ -1,24 +1,34 @@
-import { memo, useId } from "react";
+import { Fragment, memo, useId } from "react";
 
 import { geometryFor } from "@/lib/geometry";
 import { markerById, UNKNOWN_MARKER } from "@/lib/markers";
+import {
+  surfacesFor,
+  supportsSurfaces,
+  type FindingSurfaces,
+  type Surface,
+} from "@/lib/surfaces";
 import type { Tooth } from "@/lib/teeth";
 
 const SELECTED = "var(--dental-ring)";
 const OUTLINE = "var(--board-edge)";
 
-/** The chart records whole-tooth findings. Keep the five regions of the
- * biting surface together so we never imply a specific surface was treated. */
+/** Whole-tooth findings use the outline. Only explicitly recorded surfaces
+ * receive a colored fill, and the two views share the same orientation. */
 export const ToothGlyph = memo(function ToothGlyph({
   tooth,
   marks,
   involved,
   crownStage,
+  surfaces,
+  previewSurfaces,
 }: {
   tooth: Tooth;
   marks?: readonly string[];
   involved: boolean;
   crownStage?: string;
+  surfaces?: FindingSurfaces;
+  previewSurfaces?: readonly Surface[];
 }) {
   const enamel = useId();
   const { side, occlusal, transform } = geometryFor(tooth);
@@ -33,7 +43,23 @@ export const ToothGlyph = memo(function ToothGlyph({
   const stroke = missing
     ? "var(--board-gap)"
     : (primary?.stroke ?? (involved ? SELECTED : OUTLINE));
-  const fill = primary?.fill ?? (involved ? "var(--dental-soft)" : "#fff");
+  const surfaceFinding = supportsSurfaces(primary?.id);
+  const fill = surfaceFinding
+    ? "#fff"
+    : (primary?.fill ?? (involved ? "var(--dental-soft)" : "#fff"));
+  const enamelEdge = surfaceFinding ? OUTLINE : stroke;
+  const caries = has("caries") ? surfaces?.caries : undefined;
+  const filled = has("filled") ? surfaces?.filled : undefined;
+  const overlap = caries?.some((code) => filled?.includes(code));
+
+  function surfaceInk(code: Surface) {
+    const decayed = caries?.includes(code);
+    const restored = filled?.includes(code);
+    if (decayed && restored) return `url(#${enamel}-both)`;
+    if (decayed) return color("caries");
+    if (restored) return color("filled");
+  }
+
   const cross = missing || has("extract");
   const outline = {
     fill,
@@ -54,11 +80,11 @@ export const ToothGlyph = memo(function ToothGlyph({
       >
         <defs>
           <linearGradient id={enamel} x1="0" x2="1" y1="0" y2="0">
-            <stop stopColor={stroke} stopOpacity={0.36} />
+            <stop stopColor={enamelEdge} stopOpacity={0.36} />
             <stop offset="0.24" stopColor={fill} />
             <stop offset="0.57" stopColor={fill} />
-            <stop offset="0.85" stopColor={stroke} stopOpacity={0.19} />
-            <stop offset="1" stopColor={stroke} stopOpacity={0.42} />
+            <stop offset="0.85" stopColor={enamelEdge} stopOpacity={0.19} />
+            <stop offset="1" stopColor={enamelEdge} stopOpacity={0.42} />
           </linearGradient>
         </defs>
         <g transform={transform(side.viewBox)}>
@@ -71,7 +97,7 @@ export const ToothGlyph = memo(function ToothGlyph({
                 <path
                   d={side.detail.join(" ")}
                   fill="none"
-                  stroke={stroke}
+                  stroke={enamelEdge}
                   strokeOpacity={0.58}
                   strokeWidth={0.7}
                 />
@@ -90,6 +116,21 @@ export const ToothGlyph = memo(function ToothGlyph({
                     strokeDasharray={preparing ? "3 2" : undefined}
                   />
                 )}
+                {/* Lingual/palatal surfaces are behind the tooth. Incisal
+                    edges use the template's biting-edge path. */}
+                {(["filled", "caries"] as const).map((kind) => {
+                  const codes = kind === "filled" ? filled : caries;
+                  const paths = kind === "filled" ? side.filling : side.caries;
+                  return codes?.map((code) =>
+                    code === "L" || !occlusal.surfaces[code] ? null : (
+                      <path
+                        key={kind + code}
+                        d={paths[code === "I" ? "O" : code]}
+                        fill={color(kind)}
+                      />
+                    ),
+                  );
+                })}
                 {has("fractured") && (
                   <path
                     d={side.fracture.join(" ")}
@@ -118,6 +159,14 @@ export const ToothGlyph = memo(function ToothGlyph({
         viewBox={occlusal.viewBox.join(" ")}
         className="dental-tooth mt-0.5 block h-[min(2rem,calc(var(--tooth-size)*0.78))] w-full @min-[580px]:h-[calc(var(--tooth-size)*0.78)]"
       >
+        {overlap && !missing && (
+          <defs>
+            <linearGradient id={`${enamel}-both`}>
+              <stop offset="0.5" stopColor={color("filled")} />
+              <stop offset="0.5" stopColor={color("caries")} />
+            </linearGradient>
+          </defs>
+        )}
         <g transform={transform(occlusal.viewBox)} opacity={missing ? 0.5 : 1}>
           <path d={occlusal.outline.join(" ")} {...outline} />
           {!missing && (
@@ -128,17 +177,40 @@ export const ToothGlyph = memo(function ToothGlyph({
                 stroke="#c4cbd4"
                 strokeWidth={0.6}
               />
-              <path
-                d={Object.values(occlusal.surfaces).join(" ")}
-                fill={stroke}
-                fillOpacity={has("caries") || has("filled") ? 0.34 : 0.055}
-                stroke={stroke}
-                strokeWidth={0.76}
-              />
+              {surfacesFor(tooth).map((code) => {
+                const preview = previewSurfaces?.includes(code);
+                const ink = surfaceInk(code);
+                return (
+                  <Fragment key={code}>
+                    <path
+                      data-surface={code}
+                      d={occlusal.surfaces[code]}
+                      fill={ink ?? enamelEdge}
+                      fillOpacity={ink ? 0.95 : 0.055}
+                      stroke={enamelEdge}
+                      strokeWidth={0.76}
+                      strokeLinejoin="round"
+                    />
+                    {preview && (
+                      <path
+                        className="print:hidden"
+                        pointerEvents="none"
+                        d={occlusal.surfaces[code]}
+                        fill={ink ? "none" : SELECTED}
+                        fillOpacity={0.48}
+                        stroke={SELECTED}
+                        strokeWidth={1.5}
+                        strokeLinejoin="round"
+                      />
+                    )}
+                  </Fragment>
+                );
+              })}
               {crown && (
                 <path
                   d={occlusal.outline.join(" ")}
                   fill="none"
+                  pointerEvents="none"
                   stroke={color("crown")}
                   strokeWidth={2}
                   strokeDasharray={preparing ? "3 2" : undefined}

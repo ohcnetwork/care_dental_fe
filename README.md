@@ -21,19 +21,29 @@ switch sides. Switching sides leaves the recorded findings unchanged.
   on the chart and in the list. If a tooth has multiple findings, select the
   specific one in its row. Choose a finding or **Mark tooth without a
   finding** to record the tooth. Each finding has its own notes.
+- **Surfaces** apply to **Caries** and **Filled**. Pick one or more areas on a
+  tooth's biting view and choose the finding to apply them to. You can also
+  select **Pick surfaces** in the panel. Open a recorded finding to toggle
+  individual surfaces on the enlarged tooth or by name. **Clear surfaces**
+  keeps the finding and its note. A blank surface list means unspecified.
 - **Crown** has an optional current stage (**Preparation** or **Placement**),
   material (**Ceramic**, **Zirconium** or **Metal**) and shade matching notes.
   Changing the stage preserves the material and notes. **Done** closes the panel.
   Edits reach the questionnaire as you make them.
 - **Paint** adds the chosen finding to several teeth. Tap individual teeth,
-  drag with a mouse or pen, or choose a quadrant label. Painting over the same
-  finding preserves it. **Undo paint** reverses the last stroke while its affected
-  rows are unchanged and editable. Confirm **Remove** or **Clear all** to delete
+  drag with a mouse or pen, or choose a quadrant label. With **Caries** or
+  **Filled**, tapping a single surface adds it to the finding. Dragging across
+  teeth and selecting quadrants preserve existing surface details.
+  **Undo paint** reverses the last stroke while its affected rows remain
+  unchanged and editable. Confirm **Remove** or **Clear all** to delete
   recorded findings.
 - **Keyboard** users can tab into the chart, move with the arrow keys and use
   Enter or Space to inspect or paint. Escape closes the panel and exits Paint.
 - **Read-only responses and print** show the recorded teeth, findings, crown
-  details and notes together. The chart records findings for whole teeth.
+  details and notes together. Surface abbreviations expand into full names.
+  Red marks caries, blue marks a filling and a split surface shows both.
+
+![Mesial, occlusal and distal caries on a premolar](docs/surfaces.png)
 
 ## Questionnaire setup
 
@@ -41,10 +51,14 @@ In Studio, choose **Group → Dental chart**. The builder can require at least o
 recorded tooth. CARE saves one row per tooth and finding in `sub_results`.
 See [SCHEMA.md](SCHEMA.md) for the fields, validation and an example submission.
 
-Existing charts support general notes immediately. To enable the new crown
-fields on an older questionnaire, select the Dental chart group in Studio,
-choose **Repair schema** and save the questionnaire. Historical answers stay
-unchanged.
+Existing charts support general notes immediately. To add crown details or
+surfaces to an older questionnaire, select the Dental chart group in Studio,
+choose **Repair schema** and save. Historical answers stay unchanged.
+
+The plugin supplies SNOMED CT codes for individual tooth, surface and finding
+options. Encounter observations need separate question codes and compatible
+CARE support. See [SNOMED CT and observations](SCHEMA.md#snomed-ct-and-observations)
+before enabling them.
 
 ## How it plugs into CARE
 

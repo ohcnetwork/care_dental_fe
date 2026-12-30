@@ -50,6 +50,15 @@ export function Harness() {
       ["46", "crown"],
     ].map(([tooth, type]) =>
       newRow({
+        ...(type === "caries" || type === "filled"
+          ? {
+              surfaces: {
+                values: (type === "caries" ? ["M", "O"] : ["O", "D"]).map(
+                  (value) => ({ type: "string", value }),
+                ),
+              },
+            }
+          : {}),
         ...(type === "crown"
           ? {
               crown_stage: { values: [{ type: "string", value: "placement" }] },

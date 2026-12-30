@@ -3,6 +3,7 @@ import { memo } from "react";
 import { cn } from "@/lib/cn";
 import type { ToothChartEntry } from "@/lib/chart";
 import { UNKNOWN_MARKER, markerById } from "@/lib/markers";
+import type { Surface, FindingSurfaces } from "@/lib/surfaces";
 import { formatToothNumber, type Numbering, type Tooth } from "@/lib/teeth";
 
 import { FindingCode } from "./FindingCode";
@@ -15,6 +16,9 @@ export interface ToothButtonProps {
   /** Accessible name — name, number and findings. */
   label: string;
   crownStage?: string;
+  surfaces?: FindingSurfaces;
+  previewSurfaces?: Surface[];
+  pickable: boolean;
   selected: boolean;
   painting: boolean;
   hovered: boolean;
@@ -25,7 +29,7 @@ export interface ToothButtonProps {
   onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onPointerEnd: (event: React.PointerEvent<HTMLButtonElement>) => void;
-  onActivate: (tooth: string) => void;
+  onActivate: (tooth: string, target: EventTarget) => void;
   onFocus: (tooth: string) => void;
 }
 
@@ -35,6 +39,9 @@ export const ToothButton = memo(function ToothButton({
   numbering,
   label,
   crownStage,
+  surfaces,
+  previewSurfaces,
+  pickable,
   selected,
   painting,
   hovered,
@@ -53,6 +60,7 @@ export const ToothButton = memo(function ToothButton({
     <button
       type="button"
       data-tooth={tooth.fdi}
+      data-pickable={(pickable && !readOnly) || undefined}
       aria-label={label}
       aria-pressed={painting ? !!entry : selected}
       aria-disabled={readOnly || undefined}
@@ -87,7 +95,7 @@ export const ToothButton = memo(function ToothButton({
             event.detail === 0 ||
             (event.nativeEvent as PointerEvent).pointerType === "touch")
         )
-          onActivate(tooth.fdi);
+          onActivate(tooth.fdi, event.target);
       }}
     >
       <span
@@ -117,6 +125,8 @@ export const ToothButton = memo(function ToothButton({
         marks={entry?.marks}
         involved={!!entry}
         crownStage={crownStage}
+        surfaces={surfaces}
+        previewSurfaces={previewSurfaces}
       />
     </button>
   );

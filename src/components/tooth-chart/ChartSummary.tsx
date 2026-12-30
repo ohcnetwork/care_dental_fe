@@ -2,10 +2,11 @@ import { ChevronRight } from "lucide-react";
 
 import { ToothIcon } from "@/components/ToothIcon";
 import { useCrownOptions } from "@/hooks/useCrownOptions";
+import { useSurfaceName } from "@/hooks/useSurfaceName";
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
-import { rowValue } from "@/lib/group";
+import { rowSurfaces, rowValue } from "@/lib/group";
 import { UNKNOWN_MARKER, markerById, markerPriority } from "@/lib/markers";
 import {
   formatToothNumber,
@@ -114,7 +115,7 @@ export function ChartSummary({
                     key={index}
                     row={row}
                     first={index === 0}
-                    number={number}
+                    tooth={tooth}
                     numbering={numbering}
                     onSelect={
                       readOnly ? undefined : (mark) => onSelect(tooth.fdi, mark)
@@ -139,18 +140,22 @@ export function ChartSummary({
 function FindingLine({
   row,
   first,
-  number,
+  tooth,
   numbering,
   onSelect,
 }: {
   row: GroupRow;
   first: boolean;
-  number: string;
+  tooth: Tooth;
   numbering: Numbering;
   onSelect?: (mark?: string) => void;
 }) {
   const { t } = useTranslation();
   const { markerName } = useToothLabel(numbering);
+  const number = formatToothNumber(tooth, numbering);
+  const surfaceName = useSurfaceName();
+  const surfaces = rowSurfaces(row);
+  const surfaceText = surfaces.map((s) => surfaceName(tooth, s)).join(", ");
   const options = useCrownOptions();
   const mark = rowValue(row, "type");
   const isCrown = mark === "crown";
@@ -173,6 +178,15 @@ function FindingLine({
     >
       <FindingCode marker={marker} />
       {label}
+      {surfaceText && (
+        <span
+          className="rounded px-1.5 py-0.5 text-xs font-bold tracking-wide"
+          style={{ backgroundColor: marker?.fill }}
+          title={surfaceText}
+        >
+          {surfaces.join("")}
+        </span>
+      )}
     </span>
   );
   return (
@@ -189,6 +203,7 @@ function FindingLine({
         <button
           type="button"
           aria-label={`${number} ${label}`}
+          aria-description={surfaceText || undefined}
           // The first button covers the tooth row. Subsequent buttons cover
           // only their own finding, including its notes and material.
           className="rounded-md text-left underline-offset-2 after:absolute after:inset-0 hover:underline"
@@ -196,6 +211,13 @@ function FindingLine({
         >
           {content}
         </button>
+      )}
+      {surfaceText && (
+        <span
+          className={cn("w-full text-xs", onSelect && "hidden print:block")}
+        >
+          {surfaceText}
+        </span>
       )}
       {materialName && <span className="font-medium">· {materialName}</span>}
       {shade && (

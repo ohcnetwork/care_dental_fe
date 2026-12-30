@@ -20,15 +20,24 @@ import {
   chartEntries,
   chartTeeth,
   rowValue,
+  rowSurfaces,
+  surfaceOptions,
+  type SurfaceUpdate,
   updateChartRows,
   toothIsEditable,
 } from "@/lib/group";
 import {
   paintStroke,
+  paintSurface,
   canUndoPaint,
   undoPaint,
   type PaintUndo,
 } from "@/lib/paint";
+import {
+  supportsSurfaces,
+  type Surface,
+  type FindingSurfaces,
+} from "@/lib/surfaces";
 import { toothByFdi, type Numbering } from "@/lib/teeth";
 import type { GroupInputProps } from "@/types/host";
 
@@ -65,6 +74,8 @@ function useNumberingPreference(): [Numbering, (next: Numbering) => void] {
 interface Selection {
   tooth: string;
   mark?: string;
+  /** Unsaved, until the clinician chooses Caries or Filled. */
+  pending?: Surface[];
 }
 
 /** Selecting a tooth is transient. Only recording a finding, marking a
@@ -113,18 +124,26 @@ export default function ToothChartInput({
   const editable = (tooth: string, mark?: string) =>
     !readOnly && toothIsEditable(fields, rows, tooth, mark);
 
-  const commit = (next: ToothChartEntry[]) => {
+  const commit = (next: ToothChartEntry[], detail?: SurfaceUpdate) => {
     if (readOnly) return;
     setUndo(null);
-    updateChartRows(fields, rows, next, addRow, entries);
+    updateChartRows(fields, rows, next, addRow, entries, detail);
   };
 
-  function paint(codes: string[], mark: Brush) {
+  function paint(codes: string[], mark: Brush, surface?: Surface) {
     const targets = codes.filter((code) => editable(code, mark));
     if (!targets.length) return;
-    const stroke = paintStroke(entries, rows, targets, mark);
+    const precise = surface && supportsSurfaces(mark) && targets.length === 1;
+    if (
+      precise &&
+      !surfaceOptions(fields.surfaces, targets[0], mark).includes(surface)
+    )
+      return;
+    const stroke = precise
+      ? paintSurface(entries, rows, targets[0], mark, surface)
+      : paintStroke(entries, rows, targets, mark);
     if (stroke.undo) {
-      commit(stroke.next);
+      commit(stroke.next, stroke.detail);
       setUndo(stroke.undo);
     }
     setSelection({
@@ -143,11 +162,15 @@ export default function ToothChartInput({
   };
 
   const crownStages = new Map<string, string>();
+  const surfaces = new Map<string, FindingSurfaces>();
   for (const row of rows) {
     const code = rowValue(row, "tooth");
     const stage = rowValue(row, "crown_stage");
-    if (code && stage && rowValue(row, "type") === "crown")
-      crownStages.set(code, stage);
+    const mark = rowValue(row, "type");
+    if (code && supportsSurfaces(mark)) {
+      surfaces.set(code, { ...surfaces.get(code), [mark]: rowSurfaces(row) });
+    }
+    if (code && stage && mark === "crown") crownStages.set(code, stage);
   }
 
   const counts = new Map(
@@ -161,6 +184,46 @@ export default function ToothChartInput({
       ? (fields.type.question.answer_option?.map((option) => option.value) ??
         [])
       : [];
+  const surfaceMark = available.find(supportsSurfaces);
+  const canPickSurfaces =
+    !!surfaceMark &&
+    !!fields.surfaces?.question.repeats &&
+    !fields.surfaces.disabled &&
+    !fields.surfaces.hidden &&
+    !readOnly;
+  const choicesFor = (tooth: string) =>
+    canPickSurfaces ? surfaceOptions(fields.surfaces, tooth, surfaceMark) : [];
+
+  function inspect(tooth: string, surface?: Surface) {
+    const choices = choicesFor(tooth);
+    if (!surface || !choices.includes(surface)) {
+      setSelection({ tooth });
+      return;
+    }
+    const previous =
+      selection?.tooth === tooth ? (selection.pending ?? []) : [];
+    const pending = choices.filter((s) =>
+      s === surface ? !previous.includes(s) : previous.includes(s),
+    );
+    setSelection({ tooth, pending });
+  }
+
+  function addFinding(mark: string) {
+    if (!selected || !editable(selected.fdi, mark)) return;
+    const tooth = selected.fdi;
+    const pending = selection?.pending;
+    const next = applyBrush(entries, tooth, mark, "add");
+    // Picking on the chart adds surfaces. Only explicit toggles in the
+    // finding editor can remove a surface already in the patient record.
+    if (pending?.length && supportsSurfaces(mark)) {
+      const existing = surfaces.get(tooth)?.[mark] ?? [];
+      commit(next, { tooth, mark, surfaces: [...existing, ...pending] });
+    } else {
+      commit(next);
+    }
+    setSelection({ tooth, mark: mark === "select" ? undefined : mark });
+  }
+
   const selectView = (next: DentitionView) => {
     setView(next);
     setSelection(null);
@@ -204,9 +267,11 @@ export default function ToothChartInput({
                     key={tool}
                     type="button"
                     aria-pressed={active}
-                    onClick={() =>
-                      setBrush(tool === "paint" ? (brush ?? "select") : null)
-                    }
+                    onClick={() => {
+                      if (active) return;
+                      if (selection?.pending) setSelection(null);
+                      setBrush(tool === "paint" ? "select" : null);
+                    }}
                     className={cn(
                       "flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-[13px] font-semibold motion-safe:transition-colors @lg:px-4 @lg:text-sm",
                       active
@@ -276,6 +341,9 @@ export default function ToothChartInput({
               entries={entries}
               teeth={teeth}
               crownStages={crownStages}
+              surfaces={surfaces}
+              canPickSurfaces={canPickSurfaces}
+              previewSurfaces={brush ? undefined : selection?.pending}
               selected={selected?.fdi}
               isEditable={(tooth) => editable(tooth, brush ?? "select")}
               brush={readOnly ? null : brush}
@@ -285,7 +353,7 @@ export default function ToothChartInput({
               readOnly={readOnly}
               hovered={hovered}
               onHover={setHovered}
-              onSelect={(tooth) => setSelection({ tooth })}
+              onSelect={inspect}
               onPaint={paint}
             />
           </div>
@@ -304,14 +372,16 @@ export default function ToothChartInput({
                 numbering={numbering}
                 available={available}
                 editable={editable(selected.fdi)}
-                onAdd={(mark) => {
-                  if (!editable(selected.fdi, mark)) return;
-                  commit(applyBrush(entries, selected.fdi, mark, "add"));
+                surfaceChoices={choicesFor(selected.fdi)}
+                pending={selection?.pending}
+                onPick={(pending) =>
                   setSelection({
                     tooth: selected.fdi,
-                    mark: mark === "select" ? undefined : mark,
-                  });
-                }}
+                    mark: selection?.mark,
+                    pending,
+                  })
+                }
+                onAdd={addFinding}
                 onSelect={(mark) => setSelection({ tooth: selected.fdi, mark })}
                 onRemove={(mark) => {
                   commit(

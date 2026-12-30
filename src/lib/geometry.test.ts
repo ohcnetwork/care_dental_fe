@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { geometryFor } from "./geometry";
+import { surfacesFor } from "./surfaces";
 import { TEETH, toothByFdi } from "./teeth";
 
 test("all 52 teeth have side and biting views with five surface regions", () => {
@@ -16,13 +17,33 @@ test("all 52 teeth have side and biting views with five surface regions", () => 
     assert.ok(
       side.crown && side.rootCanal && side.cross && side.fracture.length,
     );
-    const centre = tooth.position <= 3 ? "I" : "O";
+    for (const region of [side.caries, side.filling]) {
+      assert.ok(region.M && region.D && region.B && region.O);
+    }
     assert.deepEqual(
       Object.keys(occlusal.surfaces).sort(),
-      ["B", "D", centre, "L", "M"].sort(),
+      surfacesFor(tooth).sort(),
     );
   }
   assert.equal(templates.size, 26);
+});
+
+test("mesial labels face the midline and buccal labels face outwards on each arch", () => {
+  for (const tooth of TEETH) {
+    const { occlusal, surfaceLabel } = geometryFor(tooth);
+    const [x, y, width, height] = occlusal.viewBox;
+    for (const code of surfacesFor(tooth)) {
+      const [px, py] = surfaceLabel(code);
+      assert.ok(px > x && px < x + width && py > y && py < y + height);
+    }
+    const [cx, cy] = surfaceLabel(tooth.position <= 3 ? "I" : "O");
+    const right = tooth.side === "right";
+    const upper = tooth.arch === "upper";
+    assert.equal(surfaceLabel("M")[0] > cx, right);
+    assert.equal(surfaceLabel("D")[0] < cx, right);
+    assert.equal(surfaceLabel("B")[1] < cy, upper);
+    assert.equal(surfaceLabel("L")[1] > cy, upper);
+  }
 });
 
 test("matching left and right teeth share anatomy but mirror around the viewBox centre", () => {

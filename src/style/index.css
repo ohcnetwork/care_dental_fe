@@ -83,3 +83,11 @@
     filter: none;
   }
 }
+
+@media (hover: hover) {
+  .care-dental-fe [data-pickable] [data-surface]:hover {
+    cursor: crosshair;
+    stroke: var(--dental-accent);
+    stroke-width: 1.6;
+  }
+}
