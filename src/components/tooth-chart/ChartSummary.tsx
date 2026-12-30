@@ -1,116 +1,221 @@
-import { X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
+import { ToothIcon } from "@/components/ToothIcon";
+import { useCrownOptions } from "@/hooks/useCrownOptions";
+import { useSurfaceName } from "@/hooks/useSurfaceName";
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
-import { summarize, type ToothChartEntry } from "@/lib/chart";
-import { UNKNOWN_MARKER, markerById } from "@/lib/markers";
-import { formatToothNumber, toothByFdi, type Numbering } from "@/lib/teeth";
+import { rowSurfaces, rowValue } from "@/lib/group";
+import { UNKNOWN_MARKER, markerById, markerPriority } from "@/lib/markers";
+import {
+  formatToothNumber,
+  toothByFdi,
+  type Numbering,
+  type Tooth,
+} from "@/lib/teeth";
+import type { GroupRow } from "@/types/host";
+
+import { FindingCode } from "./FindingCode";
 
 interface ChartSummaryProps {
-  entries: readonly ToothChartEntry[];
+  rows: readonly GroupRow[];
   numbering: Numbering;
   readOnly: boolean;
-  isEditable: (tooth: string) => boolean;
   onHover: (tooth: string | null) => void;
-  onRemoveMark: (tooth: string, mark: string) => void;
-  onRemoveTooth: (tooth: string) => void;
+  onSelect: (tooth: string, mark?: string) => void;
 }
 
-const PRIMARY_600 = "var(--color-primary-600, #16a34a)";
-
-/**
- * The chart read out as text: one line per finding in legend order, each
- * tooth a chip that can be removed on its own; plain selections last. This
- * is also what the answer looks like wherever the chart is shown read-only
- * — the numbers are the record, the drawing is the aid.
- */
-export function ChartSummary({
-  entries,
-  numbering,
-  readOnly,
-  isEditable,
-  onHover,
-  onRemoveMark,
-  onRemoveTooth,
-}: ChartSummaryProps) {
-  const { t } = useTranslation();
-  const { markerName, toothName } = useToothLabel(numbering);
-  const groups = summarize(entries);
-
-  if (groups.length === 0) {
-    return (
-      <p className="text-xs text-gray-500">
-        {readOnly ? "—" : t("no_teeth_marked")}
-      </p>
+function groupByTooth(rows: readonly GroupRow[], numbering: Numbering) {
+  const grouped = new Map<Tooth, GroupRow[]>();
+  for (const row of rows) {
+    const code = rowValue(row, "tooth");
+    const tooth = code && toothByFdi(code);
+    if (!tooth) continue;
+    const group = grouped.get(tooth) ?? [];
+    group.push(row);
+    grouped.set(tooth, group);
+  }
+  // Keep the first finding consistent with the color shown on the chart.
+  for (const group of grouped.values()) {
+    group.sort(
+      (a, b) =>
+        markerPriority(rowValue(a, "type") ?? "") -
+        markerPriority(rowValue(b, "type") ?? ""),
     );
   }
+  return [...grouped].sort(([a], [b]) =>
+    formatToothNumber(a, numbering).localeCompare(
+      formatToothNumber(b, numbering),
+      undefined,
+      { numeric: true },
+    ),
+  );
+}
+
+export function ChartSummary({
+  rows,
+  numbering,
+  readOnly,
+  onHover,
+  onSelect,
+}: ChartSummaryProps) {
+  const { t } = useTranslation();
+  const { toothName } = useToothLabel(numbering);
+  const groups = groupByTooth(rows, numbering);
+
+  if (!groups.length)
+    return (
+      <div className="flex grow flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+        <span className="mb-1 rounded-2xl bg-(--dental-soft) p-3 text-(--dental-accent)">
+          <ToothIcon className="size-7" />
+        </span>
+        <p className="text-sm font-semibold">{t("no_teeth_marked")}</p>
+        {!readOnly && (
+          <p className="max-w-60 text-sm text-(--dental-secondary)">
+            {t("empty_hint")}
+          </p>
+        )}
+      </div>
+    );
 
   return (
-    <ul className="space-y-1.5">
-      {groups.map((group) => {
-        const marker = group.mark
-          ? (markerById(group.mark) ?? UNKNOWN_MARKER)
-          : undefined;
-        const label = group.mark ? markerName(group.mark) : t("selected");
+    <ul
+      aria-label={t("findings")}
+      tabIndex={readOnly ? 0 : undefined}
+      className={cn(
+        "min-h-0 divide-y divide-slate-100 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--dental-ring) print:max-h-none print:overflow-visible",
+        readOnly && "@max-4xl:max-h-[clamp(14rem,45dvh,26rem)]",
+      )}
+    >
+      {groups.map(([tooth, group]) => {
+        const number = formatToothNumber(tooth, numbering);
         return (
           <li
-            key={group.mark ?? "__selected"}
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+            key={tooth.fdi}
+            onPointerEnter={() => onHover(tooth.fdi)}
+            onPointerLeave={() => onHover(null)}
+            className={cn(
+              "group relative flex break-inside-avoid items-start gap-3 px-4",
+              readOnly
+                ? "py-2.5"
+                : "py-3.5 focus-within:bg-slate-50 hover:bg-slate-50",
+            )}
           >
-            <span className="inline-flex min-w-24 items-center gap-1.5 font-medium text-gray-700">
-              <span
+            <span className="flex size-10 shrink-0 items-center justify-center self-center rounded-xl bg-slate-100 text-base font-bold tabular-nums group-hover:bg-(--dental-soft) group-hover:text-(--dental-accent)">
+              {number}
+            </span>
+            <div className="min-w-0 grow text-[13px] [overflow-wrap:anywhere] text-(--dental-secondary)">
+              <h5 className="mb-1 text-sm font-semibold text-(--dental-ink)">
+                {toothName(tooth)}
+              </h5>
+              <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
+                {group.map((row, index) => (
+                  <FindingLine
+                    key={index}
+                    row={row}
+                    first={index === 0}
+                    tooth={tooth}
+                    numbering={numbering}
+                    onSelect={
+                      readOnly ? undefined : (mark) => onSelect(tooth.fdi, mark)
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+            {!readOnly && (
+              <ChevronRight
                 aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: marker?.stroke ?? PRIMARY_600 }}
+                className="size-4 shrink-0 self-center text-slate-400 group-hover:text-(--dental-accent) print:hidden"
               />
-              {label}
-              <span className="font-normal text-gray-400">
-                {t("teeth_count", { count: group.teeth.length })}
-              </span>
-            </span>
-            <span className="flex flex-wrap gap-1">
-              {group.teeth.map((code) => {
-                const tooth = toothByFdi(code);
-                if (!tooth) return null;
-                const number = formatToothNumber(tooth, numbering);
-                const removeLabel = group.mark
-                  ? t("remove_mark_from_tooth", { mark: label, tooth: number })
-                  : t("remove_tooth", { tooth: number });
-                return (
-                  <span
-                    key={code}
-                    title={toothName(tooth)}
-                    onPointerEnter={() => onHover(code)}
-                    onPointerLeave={() => onHover(null)}
-                    className={cn(
-                      "inline-flex h-6 items-center gap-0.5 rounded-md border bg-white pl-1.5 font-medium text-gray-800 tabular-nums",
-                      readOnly ? "pr-1.5" : "pr-0.5",
-                    )}
-                    style={{ borderColor: marker?.stroke ?? PRIMARY_600 }}
-                  >
-                    {number}
-                    {!readOnly && isEditable(code) && (
-                      <button
-                        type="button"
-                        aria-label={removeLabel}
-                        onClick={() =>
-                          group.mark
-                            ? onRemoveMark(code, group.mark)
-                            : onRemoveTooth(code)
-                        }
-                        className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:outline-none"
-                      >
-                        <X aria-hidden="true" className="size-3" />
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
-            </span>
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function FindingLine({
+  row,
+  first,
+  tooth,
+  numbering,
+  onSelect,
+}: {
+  row: GroupRow;
+  first: boolean;
+  tooth: Tooth;
+  numbering: Numbering;
+  onSelect?: (mark?: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { markerName } = useToothLabel(numbering);
+  const number = formatToothNumber(tooth, numbering);
+  const surfaceName = useSurfaceName();
+  const surfaces = rowSurfaces(row);
+  const surfaceText = surfaces.map((s) => surfaceName(tooth, s)).join(", ");
+  const options = useCrownOptions();
+  const mark = rowValue(row, "type");
+  const isCrown = mark === "crown";
+  const material = isCrown && rowValue(row, "crown_material");
+  const label = mark ? markerName(mark) : t("selected");
+  const marker = mark ? (markerById(mark) ?? UNKNOWN_MARKER) : undefined;
+  const note = rowValue(row, "note");
+  const materialName =
+    material &&
+    (options.find((item) => item.value === material)?.label ?? material);
+  const content = (
+    <span
+      className="inline-flex items-center gap-1.5 font-semibold"
+      style={{ color: marker?.text ?? "var(--dental-accent)" }}
+    >
+      <FindingCode marker={marker} />
+      {label}
+      {surfaceText && (
+        <span
+          className="rounded px-1.5 py-0.5 text-xs font-bold tracking-wide"
+          style={{ backgroundColor: marker?.fill }}
+          title={surfaceText}
+        >
+          {surfaces.join("")}
+        </span>
+      )}
+    </span>
+  );
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1",
+        note && "w-full",
+        !first && "relative",
+      )}
+    >
+      {!onSelect ? (
+        content
+      ) : (
+        <button
+          type="button"
+          aria-label={`${number} ${label}`}
+          aria-description={surfaceText || undefined}
+          // The first button covers the tooth row. Subsequent buttons cover
+          // only their own finding, including its notes and material.
+          className="rounded-md text-left underline-offset-2 after:absolute after:inset-0 hover:underline"
+          onClick={() => onSelect(mark)}
+        >
+          {content}
+        </button>
+      )}
+      {surfaceText && (
+        <span
+          className={cn("w-full text-xs", onSelect && "hidden print:block")}
+        >
+          {surfaceText}
+        </span>
+      )}
+      {materialName && <span className="font-medium">· {materialName}</span>}
+      {note && <p className="w-full whitespace-pre-wrap">{note}</p>}
+    </div>
   );
 }

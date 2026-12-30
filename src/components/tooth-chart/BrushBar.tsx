@@ -1,14 +1,16 @@
-import { Check, MousePointerClick } from "lucide-react";
 import { useRef } from "react";
 
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/cn";
 import type { Brush } from "@/lib/chart";
-import { MARKERS } from "@/lib/markers";
+import { MARKERS, type Marker } from "@/lib/markers";
+
+import { FindingCode } from "./FindingCode";
 
 interface BrushBarProps {
   brush: Brush;
+  available: string[];
   onChange: (brush: Brush) => void;
   /** How many teeth currently carry each finding — shown on the chip. */
   counts: ReadonlyMap<string, number>;
@@ -19,23 +21,30 @@ interface BrushBarProps {
  * exactly one brush is active, arrows move between chips, and the chip's
  * swatch is the color the finding paints teeth with.
  */
-export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
+export function BrushBar({
+  brush,
+  onChange,
+  counts,
+  available,
+}: BrushBarProps) {
   const { t } = useTranslation();
   const { markerName } = useToothLabel("fdi");
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const options: {
     id: Brush;
     label: string;
-    swatch?: string;
+    marker?: Marker;
     count?: number;
   }[] = [
     { id: "select", label: t("brush_select") },
-    ...MARKERS.map((marker) => ({
-      id: marker.id,
-      label: markerName(marker.id),
-      swatch: marker.stroke,
-      count: counts.get(marker.id),
-    })),
+    ...MARKERS.filter((marker) => available.includes(marker.id)).map(
+      (marker) => ({
+        id: marker.id,
+        label: markerName(marker.id),
+        marker,
+        count: counts.get(marker.id),
+      }),
+    ),
   ];
   const selectedIndex = Math.max(
     options.findIndex((option) => option.id === brush),
@@ -67,26 +76,19 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
             }}
             type="button"
             role="radio"
+            aria-label={option.label}
             aria-checked={active}
             tabIndex={index === selectedIndex ? 0 : -1}
             onClick={() => onChange(option.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-primary-500,#22c55e)] focus-visible:ring-offset-1 focus-visible:outline-none",
+              "inline-flex min-h-9 items-center gap-1.5 rounded-lg border pr-2.5 pl-2 text-[13px] font-semibold transition-colors",
               active
-                ? "border-gray-900 bg-gray-900 text-white"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50",
+                ? "border-(--dental-accent) bg-(--dental-accent) text-white"
+                : "border-(--dental-line) bg-white hover:border-slate-300 hover:bg-slate-50",
             )}
           >
-            {option.swatch ? (
-              <span
-                aria-hidden="true"
-                className="size-2.5 rounded-full ring-1 ring-white/60"
-                style={{ backgroundColor: option.swatch }}
-              />
-            ) : (
-              <MousePointerClick aria-hidden="true" className="size-3.5" />
-            )}
+            <FindingCode marker={option.marker} small />
             {option.label}
             {option.count ? (
               <span
@@ -98,7 +100,6 @@ export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
                 {option.count}
               </span>
             ) : null}
-            {active && <Check aria-hidden="true" className="size-3" />}
           </button>
         );
       })}

@@ -10,6 +10,7 @@ export interface Code {
 
 export interface Question {
   id: string;
+  code?: Code;
   link_id: string;
   text: string;
   description?: string;
