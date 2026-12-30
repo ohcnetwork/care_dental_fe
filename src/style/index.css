@@ -9,7 +9,7 @@
 @import "tailwindcss/theme.css" layer(theme) theme(reference);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* Viewer choices and chart-specific colors stay inside this renderer.
+/* Chart-specific colors stay inside this renderer.
    CARE supplies the primary scale, including its accessibility themes. */
 .care-dental-fe {
   --dental-accent: var(--color-primary-800, #09675f);
@@ -43,22 +43,6 @@
   --board-shadow: #223d5521;
   background: var(--board-bg);
   color: var(--board-text);
-}
-
-@media screen {
-  .care-dental-fe .dental-board[data-dark] {
-    --board-bg: #142e40;
-    --board-text: #c4d9e6;
-    --board-guide: #385769;
-    --board-hover: #264556;
-    --board-current: #115052;
-    --board-highlight: #58e1c5;
-    --board-active-text: #92ebd9;
-    --board-edge: #889fb6;
-    --board-pulp: #deb6aa;
-    --board-gap: #d1deeb;
-    --board-shadow: #071e2c85;
-  }
 }
 
 .care-dental-fe .dental-tooth {

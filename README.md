@@ -13,9 +13,8 @@ with the patient's right on the viewer's left. Choose **Permanent**, **Mixed** o
 **Primary**. Switching between FDI and Universal (ADA) numbering changes the
 display only. The browser remembers the numbering preference.
 
-The moon button switches the chart to a dark background. Printed charts stay
-light. On narrow screens, swipe or use **Patient’s right** and **Patient’s left**
-to switch sides. Both display settings leave the recorded findings unchanged.
+On narrow screens, swipe or use **Patient’s right** and **Patient’s left** to
+switch sides. Switching sides leaves the recorded findings unchanged.
 
 - **Inspect** a tooth or open an entry in **Findings** to review it. Inspecting
   alone leaves the answer unchanged. Matching letter codes identify findings

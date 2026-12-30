@@ -30,7 +30,6 @@ export interface ToothChartProps {
   numbering: Numbering;
   showPermanent: boolean;
   showPrimary: boolean;
-  dark: boolean;
   readOnly: boolean;
   hovered: string | null;
   onHover: (tooth: string | null) => void;
@@ -96,7 +95,6 @@ export function ToothChart({
   numbering,
   showPermanent,
   showPrimary,
-  dark,
   readOnly,
   hovered,
   onHover,
@@ -301,7 +299,6 @@ export function ToothChart({
       aria-label={t("tooth_chart_label")}
       onKeyDown={handleKeyDown}
       className="dental-board @container flex grow flex-col"
-      data-dark={dark || undefined}
     >
       <div
         className={cn(

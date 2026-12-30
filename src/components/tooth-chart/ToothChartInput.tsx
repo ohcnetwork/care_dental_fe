@@ -1,11 +1,4 @@
-import {
-  Brush as BrushIcon,
-  Eraser,
-  MousePointer2,
-  Moon,
-  Sun,
-  Undo2,
-} from "lucide-react";
+import { Brush as BrushIcon, Eraser, MousePointer2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import "@/style/index.css";
@@ -91,7 +84,6 @@ export default function ToothChartInput({
   const [selection, setSelection] = useState<Selection | null>(null);
   const [numbering, setNumbering] = useNumberingPreference();
   const [hovered, setHovered] = useState<string | null>(null);
-  const [dark, setDark] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const details = useRef<HTMLDivElement>(null);
 
@@ -249,7 +241,7 @@ export default function ToothChartInput({
           <div
             className={cn(
               "ml-auto flex items-center gap-2 @lg:gap-3",
-              !readOnly && "@max-[600px]:order-last @max-[600px]:w-full",
+              !readOnly && "@max-[600px]:w-full",
             )}
           >
             {!readOnly && (
@@ -267,16 +259,6 @@ export default function ToothChartInput({
               options={numbers}
             />
           </div>
-          <button
-            type="button"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-(--dental-line) text-(--dental-secondary) hover:bg-slate-50 aria-pressed:bg-slate-800 aria-pressed:text-white"
-            aria-pressed={dark}
-            aria-label={t("dark_canvas")}
-            title={t("dark_canvas")}
-            onClick={() => setDark((value) => !value)}
-          >
-            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </button>
         </div>
         {brush && !readOnly && (
           <div className="border-b border-(--dental-line) px-4 py-2.5 print:hidden">
@@ -298,7 +280,6 @@ export default function ToothChartInput({
               isEditable={(tooth) => editable(tooth, brush ?? "select")}
               brush={readOnly ? null : brush}
               numbering={numbering}
-              dark={dark}
               showPermanent={showPermanent}
               showPrimary={showPrimary}
               readOnly={readOnly}
