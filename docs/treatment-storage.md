@@ -91,13 +91,11 @@ encounter and workflow data.
    [the configured answer value sets](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/questionnaire/utils.py#L307-L349).
    Verify the deployment's edition, release, active concepts and tooth membership in
    `system-body-site` and `system-body-site-observation`. Keep any unsupported
-   material as entered. In particular, clarify zirconium versus zirconia before mapping it.
+   material as entered. Verify any historical `zirconium` answer before mapping it to zirconia.
 3. **Separate observation creation from ordering.** The [observation converter](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/questionnaire/utils.py#L382-L479)
-   skips ordinary repeating rows in the checked revision. The companion patch
-   handles rows and multiple answers. In a test, the patch produced separate
-   observations for the crown and the history answer. The history observation
-   only documents what was reported. It does not create a Procedure. The
-   converter still needs tooth-to-body-site mapping. Creating [historical procedures](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/procedure/spec.py#L83-L114)
+   skips ordinary repeating rows in the checked revision. A working converter
+   needs to handle rows, multiple answers and tooth-to-body-site mapping.
+   A history observation documents what was reported. Creating [historical procedures](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/procedure/spec.py#L83-L114)
    or [proposals](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/service_request/spec.py#L34-L94)
    requires separate integration. The [standard order form](https://github.com/ohcnetwork/care_fe/blob/02f0ea1f95b56346a2cb1165878e2074f3550ed6/src/components/Questionnaire/QuestionTypes/ServiceRequestQuestion.tsx#L753-L769)
    defaults to an active order. Its [submission path](https://github.com/ohcnetwork/care_fe/blob/02f0ea1f95b56346a2cb1165878e2074f3550ed6/src/components/QuestionnaireV2/structured/definitions/serviceRequest.ts#L14-L24) can

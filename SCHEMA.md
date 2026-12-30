@@ -28,13 +28,23 @@ except for `surfaces`, which accepts multiple choices.
 | `tooth`          | `choice`      | FDI tooth code, such as `"16"` or `"51"` |
 | `type`           | `choice`      | Treatment or legacy finding identifier   |
 | `finding`        | `choice`      | Observed physical finding identifier     |
-| `crown_material` | `choice`      | `ceramic`, `zirconium` or `metal`        |
+| `crown_material` | `choice`      | One optional crown material              |
 | `surfaces`       | `choice`      | One value per recorded surface, repeats  |
 
 **Crown material** is optional and only valid for `type = "crown"`. Changing
-or clearing it preserves the note. The editor and validator check the treatment
+or clearing it preserves the crown and its note. With no selection, CARE
+omits the answer on submission. The editor and validator check the treatment
 within each row because CARE evaluates `enable_when` against the root response
 during submission.
+
+| Material                       | Stored value      |
+| ------------------------------ | ----------------- |
+| Ceramic                        | `ceramic`         |
+| Zirconia                       | `zirconia`        |
+| Metal                          | `metal`           |
+| PFM (porcelain fused to metal) | `pfm`             |
+| Stainless steel                | `stainless_steel` |
+| Resin / Composite              | `resin_composite` |
 
 **General notes** use the existing `note` property on the row's `tooth` answer.
 Each finding on a tooth can have a different note. A tooth marked without a
@@ -115,10 +125,9 @@ the parent as an ordinary repeating group. No panel code is assigned.
 saves all questionnaire answers but skips ordinary repeated rows during
 observation conversion. It can also drop all but the last surface when
 converting repeated choices. Automatic observations require a backend that
-handles both cases. The companion CARE patch applies the usual parent and
-child observation rules to each populated row and emits one observation per
-value. Patient-only questionnaires store the response without encounter
-observations.
+handles both cases. Check that the backend processes each populated row
+and emits one observation per selected value. Patient-only questionnaires
+store the response without encounter observations.
 
 Verify with a test encounter by recording caries MOD and a filling DB on
 tooth 16. Group the observations by `parent` in the observation API. The two
@@ -142,7 +151,7 @@ An empty chart should produce no observations.
 
 ## Submitted answer example
 
-This parent result in `results` records a zirconium crown and root canal treatment
+This parent result in `results` records a zirconia crown and root canal treatment
 on tooth 16, a filling on the mesial and occlusal surfaces of tooth 26 and a
 plain selection of tooth 21. The IDs stand in for saved question IDs.
 
@@ -157,7 +166,7 @@ plain selection of tooth 21. The IDs stand in for saved question IDs.
         "note": "Review at next visit."
       },
       { "question_id": "type-id", "values": [{ "value": "crown" }] },
-      { "question_id": "material-id", "values": [{ "value": "zirconium" }] }
+      { "question_id": "material-id", "values": [{ "value": "zirconia" }] }
     ],
     [
       { "question_id": "tooth-id", "values": [{ "value": "16" }] },
@@ -203,8 +212,11 @@ selections. To update the fields and codes, open the group in Studio, choose
 leaves historical answers unchanged. Without the plugin, CARE renders the
 ordinary child questions.
 
-Forms that still contain `crown_stage` or `shade_notes` require **Repair schema**
-before CARE will accept a new submission. Finish outstanding drafts or copy
-needed details into **Notes** before upgrading. The original submitted responses
-retain those answers in CARE's standard group view. Restoring drafts, editing
-or copying responses into the updated form skips the two retired fields.
+Forms with the earlier three material choices, `crown_stage` or `shade_notes`
+require **Repair schema** before CARE will accept new submissions. Finish
+drafts or copy important details into **Notes** before upgrading. Original
+submitted responses retain their values in CARE's standard group view.
+Draft restore, edit and copy into the new form skip retired fields and
+the old `zirconium` option. Verify the material before selecting **Zirconia**.
+CARE preserves the `crown_material` question ID and its LOINC code `34048-9` on
+repair when upgrading the three-choice version.

@@ -108,8 +108,11 @@ test("the five chart questions retain the original tooth and marker choices", ()
   assert.deepEqual(options("surfaces"), ["M", "O", "I", "D", "B", "L"]);
   assert.deepEqual(options("crown_material"), [
     "ceramic",
-    "zirconium",
+    "zirconia",
     "metal",
+    "pfm",
+    "stainless_steel",
+    "resin_composite",
   ]);
 });
 
@@ -225,12 +228,12 @@ test("notes survive the first finding and crown materials stay on their own row"
       state.addRow,
     );
   change("crown");
-  updateDetail(crown, "crown_material", "zirconium");
+  updateDetail(crown, "crown_material", "zirconia");
   change("caries", "crown");
   const caries = state.rows[1];
   updateDetail(caries, "note", "Monitor");
   assert.equal(rowValue(crown, "note"), "Review in a week");
-  assert.equal(rowValue(crown, "crown_material"), "zirconium");
+  assert.equal(rowValue(crown, "crown_material"), "zirconia");
   change("caries", "filled");
   assert.equal(state.rows.length, 2);
   assert.equal(rowValue(state.rows[0], "note"), "Monitor");

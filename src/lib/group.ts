@@ -17,7 +17,14 @@ import {
 import { TEETH, toothByFdi } from "./teeth";
 import { DENTAL_LOINC } from "./terminology";
 
-export const CROWN_MATERIALS = ["ceramic", "zirconium", "metal"] as const;
+export const CROWN_MATERIALS = [
+  "ceramic",
+  "zirconia",
+  "metal",
+  "pfm",
+  "stainless_steel",
+  "resin_composite",
+] as const;
 
 // CARE matches saved choice fields by the complete option list. Keep the
 // original "type" options so historical charts still bind after an upgrade.

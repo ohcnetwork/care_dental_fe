@@ -1,10 +1,10 @@
-# care_dental_fe
+# CARE Dental Chart
 
 The **Dental chart** plugin adds an interactive odontogram to [CARE](https://github.com/ohcnetwork/care_fe)
 patient and encounter questionnaires. CARE stores the findings in the questionnaire
 response and handles drafts and submission. The plugin needs no separate backend.
 
-![Inspecting a crown in the dental chart](docs/chart.png)
+![Choosing Zirconia for a crown on tooth 14](docs/chart.png)
 
 ## Charting a visit
 
@@ -26,9 +26,11 @@ switch sides. Switching sides leaves the recorded findings unchanged.
   select **Pick surfaces** in the panel. Open a recorded finding to toggle
   individual surfaces on the enlarged tooth or by name. **Clear surfaces**
   keeps the finding and its note. A blank surface list means unspecified.
-- For a **Crown**, optionally select **Ceramic**, **Zirconium** or **Metal**.
-  Use **Notes** for other details. Edits reach the questionnaire as you make
-  them. **Done** closes the panel.
+- **Crown material** is optional. Choose **Ceramic**, **Zirconia**, **Metal**,
+  **PFM** (porcelain fused to metal), **Stainless steel** or **Resin / Composite**.
+  Tap the selected material again to clear it. The crown and its **Notes** stay
+  in the chart. Edits reach the questionnaire as you make them. **Done** closes
+  the panel.
 - **Paint** adds the chosen finding to several teeth. Tap individual teeth,
   drag with a mouse or pen, or choose a quadrant label. With **Caries** or
   **Filled**, tapping a single surface adds it to the finding. Dragging across
@@ -42,7 +44,9 @@ switch sides. Switching sides leaves the recorded findings unchanged.
   details and notes together. Surface abbreviations expand into full names.
   Red marks caries, blue marks a filling and a split surface shows both.
 
-![Mesial, occlusal and distal caries on a premolar](docs/surfaces.png)
+![Mesial, occlusal and distal caries on tooth 16](docs/surfaces.png)
+
+![Read-only chart with the crown material, surfaces and notes grouped by tooth](docs/saved-record.png)
 
 ## Questionnaire setup
 
@@ -50,11 +54,11 @@ In Studio, choose **Group → Dental chart**. The builder can require at least o
 recorded tooth. CARE saves one row per tooth and finding in `sub_results`.
 See [SCHEMA.md](SCHEMA.md) for the fields, validation and an example submission.
 
-Before upgrading forms with **Crown stage** or **Shade matching notes**, finish
-open drafts or copy details you need into **Notes**. After upgrading, select
-the Dental chart group in Studio, choose **Repair schema** and save before
-submitting new responses. Submitted answers remain readable in their original
-responses. The updated form does not import those two fields.
+For existing forms, finish drafts or copy details you need into **Notes**
+before upgrading. In Studio, select the Dental chart group, choose **Repair schema**
+and save to enable all six materials and the surface picker. Previously
+submitted answers remain readable. When copying or editing an older response,
+review the material. CARE skips retired choices, including `zirconium`.
 
 The plugin uses CARE's standard LOINC question codes for tooth identification,
 observed dental findings, tooth surfaces and crown material. Automatic

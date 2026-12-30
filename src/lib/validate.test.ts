@@ -61,8 +61,12 @@ test("crown materials are optional, independent of child order, and compatible w
   const fixture = form([
     ["16", "crown", "metal"],
     ["16", "caries"],
-    ["15", "crown", "zirconium"],
+    ["15", "crown", "zirconia"],
     ["14", "crown"],
+    ["13", "crown", "pfm"],
+    ["55", "crown", "stainless_steel"],
+    ["11", "crown", "resin_composite"],
+    ["21", "crown", "ceramic"],
   ]);
   fixture.question.questions!.reverse();
   fixture.responses.chart.sub_results![0][0].note = "Review later";
@@ -71,6 +75,18 @@ test("crown materials are optional, independent of child order, and compatible w
   old.question.questions = old.question.questions!.slice(0, 2);
   old.responses.chart.sub_results![0].splice(2);
   assert.deepEqual(old.validate(), []);
+});
+
+test("the retired material value is valid only on forms that offered it", () => {
+  const fixture = form([["16", "crown", "zirconium"]]);
+  assert.equal(fixture.validate()[0].question_id, "crown_material");
+  const material = fixture.question.questions!.find(
+    (child) => child.id === "crown_material",
+  )!;
+  material.answer_option = ["ceramic", "zirconium", "metal"].map((value) => ({
+    value,
+  }));
+  assert.deepEqual(fixture.validate(), []);
 });
 
 test("different materials still count as duplicate crowns on one tooth", () => {
@@ -129,7 +145,7 @@ test("invalid or misplaced details identify the correct row and child", () => {
     [["11", "crown", "unknown"], "crown_material"],
     [["11", "caries", "metal"], "crown_material"],
     [["11", undefined, "ceramic"], "crown_material"],
-    [["11", "filled", "zirconium"], "crown_material"],
+    [["11", "filled", "zirconia"], "crown_material"],
   ];
   for (const [row, child] of invalid) {
     const fixture = form([["12"], row]);

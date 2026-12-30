@@ -61,8 +61,13 @@ export function FindingEditor({
       )}
       {isCrown && material && !material.hidden && (
         <fieldset disabled={material.disabled} className="min-w-0">
-          <legend className="mb-1.5">{t("crown_material")}</legend>
-          <div className="flex gap-1.5">
+          <legend className="mb-1.5">
+            {t("crown_material")}
+            <span className="ms-2 text-xs font-normal text-(--dental-secondary)">
+              {t("optional")}
+            </span>
+          </legend>
+          <div className="grid grid-cols-2 gap-1.5">
             {options.map(({ value, label }) => {
               if (
                 !material.question.answer_option?.some(
@@ -76,11 +81,14 @@ export function FindingEditor({
                   key={value}
                   type="button"
                   aria-pressed={active}
+                  title={
+                    value === "pfm" ? t("material_pfm_description") : undefined
+                  }
                   onClick={() =>
                     updateDetail(row, "crown_material", active ? "" : value)
                   }
                   className={cn(
-                    "flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center font-semibold [overflow-wrap:anywhere] disabled:cursor-default disabled:opacity-70",
+                    "flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center font-semibold [overflow-wrap:anywhere] disabled:cursor-default disabled:opacity-70",
                     active
                       ? "border-(--dental-ring) bg-(--dental-soft) text-(--dental-accent) ring-1 ring-(--dental-ring) ring-inset"
                       : "border-slate-300 bg-white text-(--dental-secondary) hover:bg-slate-50",
