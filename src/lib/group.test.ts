@@ -82,6 +82,7 @@ test("the original tooth and finding choices remain compatible when adding crown
       ["crown_stage", "choice"],
       ["crown_material", "choice"],
       ["shade_notes", "text"],
+      ["finding", "choice"],
       ["surfaces", "choice"],
     ],
   );
@@ -365,4 +366,58 @@ test("drag commits do not re-add earlier teeth before row props refresh", () => 
     added.map((row) => row.tooth.values?.[0].value),
     ["11", "12"],
   );
+});
+
+test("new rows write one marker to the appropriate CARE question, including on older forms", () => {
+  const state = harness([]);
+  const fields = fieldsFor();
+  const marks = [
+    "caries",
+    "filled",
+    "missing",
+    "fractured",
+    "mobile",
+    "crown",
+    "rct",
+    "extract",
+  ];
+  const next = marks.map((mark, i) => ({
+    tooth: String(11 + i),
+    marks: [mark],
+  }));
+  updateChartRows(fields, state.rows, next, state.addRow);
+  assert.deepEqual(chartEntries(state.rows), next);
+  state.rows.forEach((row, index) => {
+    const physical = index < 5;
+    assert.deepEqual(
+      row.fields.finding!.response.values.map((v) => v.value),
+      physical ? [marks[index]] : [],
+    );
+    assert.deepEqual(
+      row.fields.type!.response.values.map((v) => v.value),
+      physical ? [] : [marks[index]],
+    );
+  });
+  fields.finding = null;
+  const added: Updates[] = [];
+  updateChartRows(fields, [], next, (updates = {}) => added.push(updates));
+  assert.deepEqual(
+    added.map((row) => row.type.values![0].value),
+    marks,
+  );
+  assert.ok(added.every((row) => !("finding" in row)));
+});
+
+test("locked physical findings cannot be routed to the legacy field or discard a plain selection", () => {
+  const fields = fieldsFor();
+  const state = harness([["16"]]);
+  fields.finding!.disabled = true;
+  assert.equal(toothIsEditable(fields, state.rows, "16", "caries"), false);
+  updateChartRows(
+    fields,
+    state.rows,
+    [{ tooth: "16", marks: ["caries"] }],
+    state.addRow,
+  );
+  assert.deepEqual(chartEntries(state.rows), [{ tooth: "16" }]);
 });

@@ -23,14 +23,15 @@ Each row in `sub_results` uses the same saved child question IDs.
 Only `tooth` is required per row. Each child accepts a single string value
 except for `surfaces`, which accepts multiple choices.
 
-| Local key        | Question type | Saved value                                 |
-| ---------------- | ------------- | ------------------------------------------- |
-| `tooth`          | `choice`      | FDI tooth code, such as `"16"` or `"51"`    |
-| `type`           | `choice`      | One finding identifier from the table below |
-| `crown_stage`    | `choice`      | `preparation` or `placement`                |
-| `crown_material` | `choice`      | `ceramic`, `zirconium` or `metal`           |
-| `shade_notes`    | `text`        | Free text for shade matching                |
-| `surfaces`       | `choice`      | One value per recorded surface, repeats     |
+| Local key        | Question type | Saved value                              |
+| ---------------- | ------------- | ---------------------------------------- |
+| `tooth`          | `choice`      | FDI tooth code, such as `"16"` or `"51"` |
+| `type`           | `choice`      | Treatment or legacy finding identifier   |
+| `finding`        | `choice`      | Observed physical finding identifier     |
+| `crown_stage`    | `choice`      | `preparation` or `placement`             |
+| `crown_material` | `choice`      | `ceramic`, `zirconium` or `metal`        |
+| `shade_notes`    | `text`        | Free text for shade matching             |
+| `surfaces`       | `choice`      | One value per recorded surface, repeats  |
 
 **Crown details** (`crown_stage`, `crown_material`, `shade_notes`) are
 available only on rows with `type = "crown"`. A crown has one
@@ -78,78 +79,60 @@ The [tooth options](src/lib/teeth.ts) include the 32 permanent codes `11`–`18`
 [src/lib/markers.ts](src/lib/markers.ts) defines the finding identifiers.
 `unknown` is reserved for displaying an unfamiliar finding.
 
-## SNOMED CT and observations
+## LOINC and observations
 
-The plugin supplies [SNOMED CT mappings](src/lib/terminology.ts) in
-`answer_option[].code` with system `http://snomed.info/sct`. FDI and the short
-choice values remain the chart's identifiers. A choice's code describes
-the selected answer. CARE uses `Question.code` to identify what was asked.
-For example, putting the mesial concept on the surfaces question would
-label every answer as mesial.
+The [question codes](src/lib/terminology.ts) use CARE's default
+[observation value set](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/observation/valueset.py#L5-L14).
+Each code is stored on the child question in `Question.code`, with system
+`http://loinc.org`. Answers remain plain strings. The codes are active nominal
+terms in [LOINC Table Core 2.83](https://github.com/rvandewater/sumeds-ontologies/tree/69eb655a4d06f66bb1f276509cffa079483d0a86/ontologies/LOINC/2.83).
 
-| Answer      | SNOMED CT                                 | Meaning                                             |
-| ----------- | ----------------------------------------- | --------------------------------------------------- |
-| `tooth`     | [52 codes by FDI](src/lib/terminology.ts) | Permanent and deciduous tooth structures            |
-| `M`         | `8483002`                                 | Mesial surface                                      |
-| `O`         | `83473006`                                | Occlusal surface                                    |
-| `I`         | `56671003`                                | Incisal border                                      |
-| `D`         | `90933009`                                | Distal surface                                      |
-| `B`         | `62579006`                                | Vestibular surface, covering both buccal and labial |
-| `L`         | `72203008`                                | Lingual surface, shown as palatal for upper teeth   |
-| `caries`    | `80967001`                                | Dental caries                                       |
-| `filled`    | `278550007`                               | Dental filling present                              |
-| `missing`   | `234948008`                               | Tooth absent                                        |
-| `fractured` | `36202009`                                | Fracture of tooth                                   |
-| `mobile`    | `283021003`                               | Mobile tooth                                        |
+| Child field      | LOINC                                 | Long common name                   | Example answer                 |
+| ---------------- | ------------------------------------- | ---------------------------------- | ------------------------------ |
+| `tooth`          | [32884-9](https://loinc.org/32884-9/) | Identification {Tooth}             | `16`                           |
+| `finding`        | [32478-0](https://loinc.org/32478-0/) | Physical findings of Teeth and gum | `caries`                       |
+| `surfaces`       | [32889-8](https://loinc.org/32889-8/) | Surface [Identifier] Tooth         | `M`, `O`, `D` as three answers |
+| `crown_material` | [34048-9](https://loinc.org/34048-9/) | Dental material used/Proposed      | `ceramic`                      |
 
-The chart keeps the FDI number with each surface so it can show the precise
-label for B and L. A crown entry can describe preparation. An extraction
-recommendation describes a plan. The plugin keeps those markers, root canal
-treatment, crown stages and materials as local values to avoid implying a
-completed procedure or applying an unverified code.
+A row carries at most one marker. On new forms the chart writes `caries`,
+`filled`, `missing`, `fractured` and `mobile` to `finding`. It writes `crown`,
+`rct` and `extract` to the uncoded `type` field. An extraction recommendation
+is a plan, and crown preparation does not establish that a crown is present.
+Crown stage and shade matching notes remain local fields because no precise
+LOINC mapping was identified.
 
-The mappings use [HL7 Europe eHDSI Body Site 8.1.0](https://github.com/hl7-eu/EHDSI-Terminology-package/blob/25202ea6a0dedb590840c93b8d595b66cdab962f/input/fsh/valuesets/mvc/eHDSIBodySite.fsh),
-[HL7 CDA Dental Data Exchange](https://github.com/HL7/CDA-dental-data-exchange/blob/f6011112ae941a98bc2753bce8a9777b9ead637f/Schematron/HL7%20CDA%20R2%20Implementation%20Guide_%20Dental%20Data%20Exchange%20Release%201%20-%20US%20Realm.xml)
-and [SNOMED International's surface options](https://github.com/IHTSDO/sct-implementation-demonstrator/blob/42820ff793a90a826525eb98099902141f67fd17/src/app/benefits-demo/dentistry-record/data/dental-surface-options.ts).
-Check activity and local applicability in the deployment's SNOMED CT edition.
-The [dentistry guide](https://github.com/SNOMED-Documents/snomed-dentistry-ig/blob/0017d3b30d8ce813f32eba674eaef4e9581c24e1/fhir-representation/fhir-representation.md#odontogram-tooth-level-recording)
-distinguishes the finding from its anatomical site.
+The original `type` choices remain intact so CARE can bind older forms.
+Forms without `finding` keep writing their markers to `type`. To read data
+across versions, use the first populated value of `finding` or `type`.
+Existing answers are never copied into the new field automatically.
 
-### Optional encounter observations
+### Encounter submission
 
-The default build records questionnaire answers. In
-[CARE 41c77bc](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/questionnaire/utils.py#L382-L479),
-the [observation question value set](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/observation/valueset.py#L5-L14)
-defaults to LOINC. The backend drops fixed option codes during question save,
-keeps only the last repeated value during observation conversion and can create
-an empty panel. The questionnaire response still contains all selected surfaces.
+New questions carry their LOINC codes without build settings. On an existing
+questionnaire select the dental group in Studio, choose **Repair schema** and
+save. Review any site-specific child codes before repair. The plugin leaves
+the parent as an ordinary repeating group. No panel code is assigned.
 
-1. Use a CARE release with fixes for those behaviors or review and apply the
-   companion backend patch to that revision. Confirm that saved choice options
-   retain their codes and that each repeated value yields a separate component.
-2. Set `VITE_DENTAL_OBSERVATION_CODES` at build time to a JSON object keyed
-   by child field name. Each value is a distinct `{ system, code, display }`
-   object approved for the site's `system-observation` value set. Include
-   `tooth`, `type` and `surfaces` together so every finding retains its location.
-   Include `crown_stage`, `crown_material` and `shade_notes` to carry those
-   details into the observation too. The [binding helper](src/lib/observations.ts)
-   checks the structure. CARE validates terminology when the form is saved.
-3. In an encounter questionnaire, add the group or **Repair schema**. In the
-   group's **Coding** tab select the approved panel code, enable **Component**
-   (`is_component`) and save. Keep the same bindings when repairing the form.
-   The plugin manages the child codes. Patient-only forms store responses
-   without creating encounter observations.
-4. Verify in a test encounter. Record caries MOD and a filling DB on tooth 16
-   with different notes. The observation API should return two panels, each
-   with its own tooth, finding and surface components. Confirm that an empty
-   chart creates no panel. Query without `ignore_group` to include panels.
-   A plain selection has a tooth component only and implies no diagnosis.
+[CARE at 41c77bc](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/questionnaire/utils.py#L382-L479)
+saves all questionnaire answers but skips ordinary repeated rows during
+observation conversion. It can also drop all but the last surface when
+converting repeated choices. Automatic observations require a backend that
+handles both cases. The companion CARE patch applies the usual parent and
+child observation rules to each populated row and emits one observation per
+value. Patient-only questionnaires store the response without encounter
+observations.
+
+Verify with a test encounter by recording caries MOD and a filling DB on
+tooth 16. Group the observations by `parent` in the observation API. The two
+rows should have distinct parent IDs. Each should include the tooth, its
+finding and all its individual surfaces. Check the note on each tooth answer.
+An empty chart should produce no observations.
 
 ## Rows and empty answers
 
 - Inspecting a tooth creates no row. Explicitly marking a tooth without a finding
-  creates a row with an empty `type`. This makes no claim about the tooth's health.
-- A missing tooth requires `type = "missing"`. An absent row means no answer.
+  leaves both `type` and `finding` empty. This makes no claim about tooth health.
+- A missing tooth has the `missing` marker. An absent row means no answer.
 - Multiple findings on one tooth occupy separate rows. The chart combines them visually.
 - CARE represents a cleared child value as `values: []` and omits unanswered children
   on submission. If the chart has no rows, CARE omits the group.
@@ -189,7 +172,7 @@ plain selection of tooth 21. The IDs stand in for saved question IDs.
     ],
     [
       { "question_id": "tooth-id", "values": [{ "value": "26" }] },
-      { "question_id": "type-id", "values": [{ "value": "filled" }] },
+      { "question_id": "finding-id", "values": [{ "value": "filled" }] },
       {
         "question_id": "surfaces-id",
         "values": [{ "value": "M" }, { "value": "O" }]
@@ -201,10 +184,7 @@ plain selection of tooth 21. The IDs stand in for saved question IDs.
 ```
 
 The parent has no custom chart value. CARE serializes a frontend entry such as
-`{ type: "string", value: "16" }` as `{ value: "16" }`. When a host persists
-fixed option codes, reopening and submitting a coded choice can send
-`{ coding: { system, code, display } }`. CARE resolves the stored coding
-against the matching option when reopening the response.
+`{ type: "string", value: "16" }` as `{ value: "16" }`.
 
 ## Submission validation
 
@@ -226,7 +206,7 @@ summary from the stored rows.
 
 New charts use the current schema. Older forms use their saved fields and
 support notes on the tooth answer. Forms without `type` can still record plain
-selections. To add the optional crown or surface fields, open the group in Studio, choose
+selections. To update the fields and codes, open the group in Studio, choose
 **Repair schema** and save. CARE preserves matching IDs where possible and
 leaves historical answers unchanged. Without the plugin, CARE renders the
 ordinary child questions.

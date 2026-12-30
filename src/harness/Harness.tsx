@@ -4,7 +4,7 @@ import { ToothIcon } from "@/components/ToothIcon";
 import ToothChartBuilder from "@/components/tooth-chart/ToothChartBuilder";
 import ToothChartInput from "@/components/tooth-chart/ToothChartInput";
 import { TOOTH_CHART_TYPE } from "@/lib/constants";
-import { TOOTH_CHART_SCHEMA } from "@/lib/group";
+import { markerKey, TOOTH_CHART_SCHEMA } from "@/lib/group";
 import type {
   GroupInputProps,
   Question,
@@ -25,6 +25,10 @@ const initialQuestion: Question = {
     questions: undefined,
   })),
 };
+
+const hasFinding = initialQuestion.questions!.some(
+  (child) => child.link_id === "dental_chart__finding",
+);
 
 function newRow(
   updates: Parameters<GroupInputProps["addRow"]>[0] = {},
@@ -73,7 +77,9 @@ export function Harness() {
             }
           : {}),
         tooth: { values: [{ type: "string", value: tooth }] },
-        type: { values: type ? [{ type: "string", value: type }] : [] },
+        [markerKey(type, hasFinding)]: {
+          values: type ? [{ type: "string", value: type }] : [],
+        },
       }),
     ),
   );

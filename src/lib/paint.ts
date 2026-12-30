@@ -84,6 +84,8 @@ export function paintSurface(
     (target.fields.tooth?.disabled ||
       target.fields.type?.disabled ||
       target.fields.type?.hidden ||
+      target.fields.finding?.disabled ||
+      target.fields.finding?.hidden ||
       target.fields.surfaces?.disabled ||
       !surfaceOptions(target.fields.surfaces, tooth, mark).includes(surface))
   )
@@ -155,7 +157,9 @@ export function undoPaint(undo: PaintUndo, rows: readonly GroupRow[]): void {
     if (change.previousSurfaces) updateSurfaces(row, change.previousSurfaces);
     else if (change.restorePlain) {
       row.onChange({
-        type: { values: [] },
+        [row.fields.finding?.response.values.length ? "finding" : "type"]: {
+          values: [],
+        },
         ...(change.paintedSurfaces ? { surfaces: { values: [] } } : {}),
       });
     } else row.remove();

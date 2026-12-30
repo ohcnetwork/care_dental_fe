@@ -15,32 +15,42 @@ import {
   type Surface,
 } from "./surfaces";
 import { TEETH, toothByFdi } from "./teeth";
-import { FINDING_CODES, SURFACE_CODES, TOOTH_CODES } from "./terminology";
+import { DENTAL_LOINC } from "./terminology";
 
 export const CROWN_STAGES = ["preparation", "placement"] as const;
 export const CROWN_MATERIALS = ["ceramic", "zirconium", "metal"] as const;
+
+// CARE matches saved choice fields by the complete option list. Keep the
+// original "type" options so historical charts still bind after an upgrade.
+const markerOptions = MARKERS.map(({ id }) => ({
+  value: id,
+  display: en[`marker_${id}` as keyof typeof en],
+}));
+const physicalFindings = new Set([
+  "caries",
+  "filled",
+  "missing",
+  "fractured",
+  "mobile",
+]);
 
 export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
   {
     link_id: "tooth",
     text: en.tooth,
+    code: DENTAL_LOINC.tooth,
     type: "choice",
     required: true,
     answer_option: TEETH.map(({ fdi }) => ({
       value: fdi,
       display: fdi,
-      code: TOOTH_CODES[fdi],
     })),
   },
   {
     link_id: "type",
     text: en.finding_type,
     type: "choice",
-    answer_option: MARKERS.map(({ id }) => ({
-      value: id,
-      code: FINDING_CODES[id],
-      display: en[`marker_${id}` as keyof typeof en],
-    })),
+    answer_option: markerOptions,
   },
   // CARE evaluates enable_when against the root response on submission.
   // Apply finding-specific conditions within each row in the editor and validator.
@@ -56,6 +66,7 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
   {
     link_id: "crown_material",
     text: en.crown_material,
+    code: DENTAL_LOINC.crown_material,
     type: "choice",
     answer_option: CROWN_MATERIALS.map((value) => ({
       value,
@@ -64,13 +75,22 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
   },
   { link_id: "shade_notes", text: en.shade_notes, type: "text" },
   {
+    link_id: "finding",
+    text: en.physical_finding,
+    code: DENTAL_LOINC.finding,
+    type: "choice",
+    answer_option: markerOptions.filter(({ value }) =>
+      physicalFindings.has(value),
+    ),
+  },
+  {
     link_id: "surfaces",
+    code: DENTAL_LOINC.surfaces,
     text: en.surfaces,
     type: "choice",
     repeats: true,
     answer_option: SURFACES.map((value) => ({
       value,
-      code: SURFACE_CODES[value],
       display:
         value === "B" || value === "L"
           ? en[`surface_${value}_option`]
@@ -82,7 +102,31 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
 type Fields = GroupInputProps["fields"];
 type DetailKey = "note" | "crown_stage" | "crown_material" | "shade_notes";
 
+/** Use the coded field only for observed findings on forms that include it.
+ * A row always writes a single marker, never a second copy of the same value. */
+export function markerKey(mark: string | undefined, hasFinding: boolean) {
+  return hasFinding && mark && physicalFindings.has(mark) ? "finding" : "type";
+}
+
+export function availableMarkers(fields: Fields) {
+  const legacy = fields.type;
+  if (!legacy || legacy.disabled || legacy.hidden) return [];
+  const observed = fields.finding;
+  const markers =
+    legacy.question.answer_option?.map(({ value }) => value) ?? [];
+  if (!observed) return markers;
+  return markers.filter(
+    (mark) =>
+      !physicalFindings.has(mark) ||
+      (!observed.hidden &&
+        !observed.disabled &&
+        observed.question.answer_option?.some(({ value }) => value === mark)),
+  );
+}
+
 export function rowValue(row: GroupRow, key: string): string | undefined {
+  if (key === "type" && row.fields.finding?.response.values.length)
+    return rowValue(row, "finding");
   const field = row.fields[key === "note" ? "tooth" : key];
   if (!field || field.hidden) return;
   const value =
@@ -181,7 +225,8 @@ export function updateSurfaces(
     !tooth ||
     !mark ||
     row.fields.tooth?.disabled ||
-    row.fields.type?.disabled
+    row.fields.type?.disabled ||
+    row.fields.finding?.disabled
   )
     return;
   const answer = surfaceAnswer(row.fields.surfaces, { tooth, mark, surfaces });
@@ -213,15 +258,8 @@ export function toothIsEditable(
   brush = "select",
 ) {
   const toothField = fields.tooth;
-  const typeField = fields.type;
   if (!toothField || toothField.disabled || toothField.hidden) return false;
-  if (
-    brush !== "select" &&
-    (!typeField ||
-      typeField.disabled ||
-      typeField.hidden ||
-      !typeField.question.answer_option?.some(({ value }) => value === brush))
-  )
+  if (brush !== "select" && !availableMarkers(fields).includes(brush))
     return false;
   return rows
     .filter((row) => rowValue(row, "tooth") === tooth)
@@ -229,8 +267,10 @@ export function toothIsEditable(
       (row) =>
         !row.fields.tooth?.disabled &&
         !row.fields.tooth?.hidden &&
-        (!row.fields.type ||
-          (!row.fields.type.disabled && !row.fields.type.hidden)),
+        !row.fields.type?.disabled &&
+        !row.fields.type?.hidden &&
+        !row.fields.finding?.disabled &&
+        !row.fields.finding?.hidden,
     );
 }
 
@@ -248,6 +288,7 @@ export function updateChartRows(
   previous: readonly ToothChartEntry[] = chartEntries(rows),
   detail?: SurfaceUpdate,
 ) {
+  const available = availableMarkers(fields);
   for (const { fdi } of chartTeeth(fields)) {
     const entry = next.find(({ tooth }) => tooth === fdi);
     const before = previous.find(({ tooth }) => tooth === fdi);
@@ -268,6 +309,13 @@ export function updateChartRows(
         ? entry.marks
         : [undefined]
       : [];
+    if (
+      desired.some(
+        (mark) =>
+          mark && !previousMarks.includes(mark) && !available.includes(mark),
+      )
+    )
+      continue;
     const current = rows.filter((row) => rowValue(row, "tooth") === fdi);
     const obsolete = current.filter(
       (row) => !desired.includes(rowValue(row, "type")),
@@ -279,14 +327,16 @@ export function updateChartRows(
           updateSurfaces(existing, surfaceEdit.surfaces);
         continue;
       }
-      if (type && !fields.type) continue;
       const plainIndex = obsolete.findIndex(
         (row) => row.fields.type && !rowValue(row, "type"),
       );
       const plain =
         plainIndex === -1 ? undefined : obsolete.splice(plainIndex, 1)[0];
       const patch: Parameters<GroupRow["onChange"]>[0] = fields.type
-        ? { type: stringAnswer(type) }
+        ? {
+            [markerKey(type, !!(plain?.fields ?? fields).finding)]:
+              stringAnswer(type),
+          }
         : {};
       if (surfaceEdit && type === surfaceEdit.mark) {
         const answer = surfaceAnswer(

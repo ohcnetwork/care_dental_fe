@@ -51,14 +51,15 @@ In Studio, choose **Group → Dental chart**. The builder can require at least o
 recorded tooth. CARE saves one row per tooth and finding in `sub_results`.
 See [SCHEMA.md](SCHEMA.md) for the fields, validation and an example submission.
 
-Existing charts support general notes immediately. To add crown details or
-surfaces to an older questionnaire, select the Dental chart group in Studio,
+Existing charts support general notes immediately. To add the latest fields
+and codes to an older questionnaire, select the Dental chart group in Studio,
 choose **Repair schema** and save. Historical answers stay unchanged.
 
-The plugin supplies SNOMED CT codes for individual tooth, surface and finding
-options. Encounter observations need separate question codes and compatible
-CARE support. See [SNOMED CT and observations](SCHEMA.md#snomed-ct-and-observations)
-before enabling them.
+The plugin uses CARE's standard LOINC question codes for tooth identification,
+observed dental findings, tooth surfaces and crown material. Automatic
+encounter observations require CARE to process repeating groups and all
+values of a multi-select answer. See [LOINC and observations](SCHEMA.md#loinc-and-observations)
+for the mapping, response compatibility and backend requirements.
 
 ## How it plugs into CARE
 
@@ -135,3 +136,5 @@ The plugin uses the [MIT License](LICENSE). The tooth drawings come from
 [React Advanced Odontogram](https://github.com/ZoliQua/React-Advanced-Odontogram)
 by Zoltán Dul via [Care UI](https://github.com/ohcnetwork/careui/blob/4f041af8c9177be1bd8094040bff3933864be0d8/src/lib/dental-chart/dental-chart-geometry.ts).
 The build includes the [upstream MIT license](public/LICENSE-react-advanced-odontogram.txt).
+
+This material contains content from LOINC (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.

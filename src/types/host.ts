@@ -34,7 +34,7 @@ export interface Question {
   read_only?: boolean;
   repeats?: boolean;
   questions?: Question[];
-  answer_option?: { value: string; display?: string; code?: Code }[];
+  answer_option?: { value: string; display?: string }[];
   enable_when?: ({ question: string } & (
     | {
         operator: "greater" | "less" | "greater_or_equals" | "less_or_equals";

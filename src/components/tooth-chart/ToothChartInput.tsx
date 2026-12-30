@@ -17,6 +17,7 @@ import {
 } from "@/lib/chart";
 import { NUMBERING_STORAGE_KEY } from "@/lib/constants";
 import {
+  availableMarkers,
   chartEntries,
   chartTeeth,
   rowValue,
@@ -179,11 +180,7 @@ export default function ToothChartInput({
       group.teeth.length,
     ]),
   );
-  const available =
-    fields.type && !fields.type.hidden && !fields.type.disabled
-      ? (fields.type.question.answer_option?.map((option) => option.value) ??
-        [])
-      : [];
+  const available = availableMarkers(fields);
   const surfaceMark = available.find(supportsSurfaces);
   const canPickSurfaces =
     !!surfaceMark &&

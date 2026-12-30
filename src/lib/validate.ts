@@ -64,6 +64,9 @@ export const validateToothChart: NonNullable<
             !child.answer_option?.some((option) => option.value === value))
         ) {
           report(choice ? "error_choice" : "error_text");
+        } else if (key === "finding") {
+          if (values.type) report("error_conflicting_markers");
+          else values.type = value;
         } else if (
           key !== "tooth" &&
           key !== "type" &&
@@ -89,6 +92,7 @@ export const validateToothChart: NonNullable<
 
 type ErrorKey =
   | "error_choice"
+  | "error_conflicting_markers"
   | "error_duplicate_finding"
   | "error_crown_only"
   | "error_surfaces"

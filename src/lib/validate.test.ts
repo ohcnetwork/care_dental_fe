@@ -204,3 +204,24 @@ test("saved options and single-value cardinality are enforced", () => {
   old.question.questions = old.question.questions!.slice(0, 1);
   assert.deepEqual(old.validate(), []);
 });
+
+test("coded findings validate their surfaces, exclude procedures and share identity with legacy entries", () => {
+  const fixture = form([["16"], ["16", "filled"]]);
+  const [first, second] = fixture.responses.chart.sub_results!;
+  function write(row: typeof first, key: string, ...values: string[]) {
+    row.find((answer) => answer.question_id === key)!.values = values.map(
+      (value) => ({ type: "string", value }),
+    );
+  }
+  write(first, "finding", "caries");
+  write(first, "surfaces", "M", "O", "D");
+  assert.deepEqual(fixture.validate(), []);
+  write(second, "type", "caries");
+  assert.equal(fixture.validate()[0].question_id, "chart");
+  write(second, "type", "extract");
+  write(second, "finding", "filled");
+  assert.equal(fixture.validate()[0].question_id, "finding");
+  write(second, "type");
+  write(second, "finding", "extract");
+  assert.equal(fixture.validate()[0].question_id, "finding");
+});
