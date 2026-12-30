@@ -3,9 +3,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { initReactI18next } from "react-i18next";
 
+// Register the base layer before the chart imports its utilities.
+import "@/style/harness.css";
 import { Harness } from "@/harness/Harness";
 import { NAMESPACE } from "@/hooks/useTranslation";
-import "@/style/harness.css";
 
 import en from "../public/locale/en.json";
 

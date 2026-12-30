@@ -10,59 +10,25 @@ This guide is for developers. For what the plugin does in CARE, see [README.md](
 
 This plugin follows CARE's [compatibility-branch model](https://openhealthcarenetwork.atlassian.net/wiki/spaces/CareEngineering/pages/19038441/Care+Versioning#Care-Plugin-Versioning). A `care-X.Y` branch names the lowest CARE version it supports, and stays current until a CARE release changes the plugin interface and a new `care-X.Z` branch starts. Releases within a branch use semantic versioning and immutable tags. Deploy the newest branch that does not exceed your CARE version.
 
-## What it does
+## Chart and storage
 
-- **One registered group**, `care_dental_fe.tooth_chart`, listed as _Dental chart_
-  under _Group_ in the studio's type picker (encounter and patient questionnaires).
-- **The chart**: all 32 permanent teeth in FDI/ISO 3950 layout, patient's right on the
-  viewer's left, with an optional inner row for the 20 primary teeth (_Permanent · Mixed ·
-  Primary_). Numbers switch between FDI and Universal (ADA); the choice is remembered per
-  browser.
-- **Findings as brushes**: _Select_ marks a tooth without a finding; _Caries, Filled,
-  Missing, Crown, Root canal treated, Fractured, Mobile, Extraction advised_ mark it with
-  one. Tap a tooth to toggle; drag across teeth to paint several; click a quadrant name to
-  mark the whole quadrant. A tooth can carry several findings.
-- **Reads back as text**: a summary lists every finding with its teeth, each removable on
-  its own. The same component renders the stored answer read-only in
-  the encounter's _Responses_ tab, the single-response page and print.
-- **Keyboard and screen readers**: one tab stop per chart, arrows move between teeth
-  (up/down cross the arch), Space/Enter toggle, each tooth is named ("Upper right first
-  molar, 16, Caries").
+The plugin registers `care_dental_fe.tooth_chart` for encounter and patient
+questionnaires. The editor and read-only view share an anatomical chart.
+**Inspect** opens one tooth and **Paint** applies a finding to several.
+Caries and fillings have independent surface selections. Crowns have a
+single optional material selected from six choices. Every finding can
+have its own note.
 
-The group registers a submission validator for saved tooth/finding options, single-value answers, and duplicate tooth/finding pairs. Different findings on the same tooth remain valid. CARE handles required fields and required rows.
+CARE stores rows in `sub_results` on the questionnaire response. Each row
+records an FDI tooth and at most one finding or treatment. The optional
+`crown_material` and `surfaces` fields apply only to the corresponding row.
+Notes use the tooth answer's `note` property. CARE checks required fields
+and rows. The plugin checks the saved choices, duplicates, surface anatomy
+and material applicability.
 
-## The recorded answer
-
-The group repeats, and each row contains two ordinary choice questions:
-
-- `tooth` — one required FDI tooth code.
-- `type` — one optional finding. An empty finding records a plain tooth selection.
-
-The same tooth can appear in several rows, one for each finding. The chart combines
-those rows visually. The builder can require at least one row.
-
-Core stores rows in the questionnaire response's existing `sub_results` field, with
-the ordinary child answers in each row. Caries and mobility on tooth 16, for example:
-
-```json
-{
-  "question_id": "<dental group id>",
-  "values": [],
-  "sub_results": [
-    [
-      { "question_id": "<tooth id>", "values": [{ "value": "16" }] },
-      { "question_id": "<type id>", "values": [{ "value": "caries" }] }
-    ],
-    [
-      { "question_id": "<tooth id>", "values": [{ "value": "16" }] },
-      { "question_id": "<type id>", "values": [{ "value": "mobile" }] }
-    ]
-  ]
-}
-```
-
-The host owns row creation, updates, removal, validation, drafts and submission.
-FDI is the stored tooth identifier; Universal numbering remains a display preference.
+See [SCHEMA.md](SCHEMA.md) for the five questions, four LOINC codes, answer
+examples, upgrade steps and backend requirements for observation conversion.
+The chart itself needs no separate backend.
 
 ## How it plugs into CARE
 
@@ -74,25 +40,23 @@ renderer, disabled, for recorded responses and print.
 The host types used by the plugin are mirrored in [`src/types/host.ts`](src/types/host.ts).
 Keep them in sync with the host's group registry contract.
 
-Layout of the source:
-
-- `src/manifest.tsx` — the manifest: one registered group with lazy renderers.
-- `src/lib/group.ts` — ordinary child schema and the chart-to-answer mapping.
-- `src/lib/teeth.ts` — the dentition as data (FDI ↔ Universal, quadrants, chart rows).
-- `src/lib/markers.ts` — the legend (ids, glyphs, colors).
-- `src/lib/chart.ts` — the answer model and every operation on it (pure, tested).
-- `src/components/tooth-chart/` — the chart UI: `ToothChartInput` (the group renderer),
-  `ToothChart` (rows, painting, keyboard), `ToothButton`/`ToothGlyph`, `BrushBar`,
-  `ChartSummary`.
-- `public/locale/en.json` — the plugin's i18n namespace (`care_dental_fe`); English strings
-  are also the in-code defaults, other languages load from `<plugin origin>/locale/<lng>.json`.
-- `src/style/index.css` — the stylesheet the remote injects into the host (see
-  [Styling](#styling)). `src/index.tsx` is the production entry; `index.html` →
-  `src/standalone.tsx` (with `harness.css`) is the dev harness and is not part of the build.
+- `src/manifest.tsx` registers the group and lazy renderers.
+- `src/lib/group.ts` maps the questions to chart entries. `validate.ts`
+  checks saved answers and `terminology.ts` defines the LOINC codes.
+- `src/lib/teeth.ts`, `geometry.ts` and `surfaces.ts` define numbering,
+  tooth anatomy and valid surfaces.
+- `src/lib/chart.ts` and `paint.ts` implement chart updates and undo.
+- `src/components/tooth-chart/` holds the editor, surface selector, chart
+  and read-only summary.
+- `public/locale/en.json` provides English defaults. CARE can load additional
+  languages from `<plugin origin>/locale/<lng>.json`.
 
 ## Styling
 
-The plugin uses CARE's own UI components and design tokens, so it matches the surrounding page and follows CARE's theme (dark mode, colour-vision and high-contrast modes, and any deployment palette). Only the finding colours of the legend (`src/lib/markers.ts`) stay fixed.
+The editor and chart use a light background, CARE's primary palette and
+fixed colors for clinical markings. The builder uses the host theme.
+Production loads `src/index.tsx`. The standalone harness uses
+`index.html` and `src/standalone.tsx` with local sample data.
 
 - `src/components/ui/` holds copies of the CareUI components shipped in `care_fe/src/components/ui/`, made with care_fe's `npm run clone-component -- @/components/ui/<name> care_dental_fe`. Do not edit them; re-clone with `--force` to pick up CARE updates. A component that portals (Select, Tooltip, Popover, …) must mount its popup in the plug root (`src/lib/plug-root.ts`), marked as a plugin adaptation, so the scoped stylesheet still reaches it.
 - `src/style/careui.css` maps Tailwind utilities to CARE's tokens as a reference only (`bg-primary` → `var(--primary)`); it declares no token of its own. Copy its blocks again from `care_fe/src/style/careui.css` when CARE's theme changes.
@@ -142,4 +106,9 @@ enabling the app). The host's own Vite version does not matter for in-tree devel
 
 ## License
 
-MIT
+The plugin uses the [MIT License](LICENSE). The tooth drawings come from
+[React Advanced Odontogram](https://github.com/ZoliQua/React-Advanced-Odontogram)
+by Zoltán Dul via [Care UI](https://github.com/ohcnetwork/careui/blob/4f041af8c9177be1bd8094040bff3933864be0d8/src/lib/dental-chart/dental-chart-geometry.ts).
+The build includes the [upstream MIT license](public/LICENSE-react-advanced-odontogram.txt).
+
+This material contains content from LOINC (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license. LOINC® is a registered United States trademark of Regenstrief Institute, Inc.

@@ -1,7 +1,7 @@
 {
   "id": "care_dental_fe",
   "name": "CARE Dental Chart",
-  "description": "Dental chart (odontogram) question group for CARE questionnaires. Clinicians mark teeth on an interactive chart while filling a form, and the answer is saved on the questionnaire response, so no plugin backend is needed.",
+  "description": "Chart teeth, mark surfaces for caries and fillings, and record optional crown materials and notes in CARE questionnaires. Review and print findings grouped by tooth.",
   "publisher": "ohcnetwork",
   "license": "MIT",
   "icon": "https://care-3-1.care-dental-fe.pages.dev/icon.svg",

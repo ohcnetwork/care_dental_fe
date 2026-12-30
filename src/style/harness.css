@@ -7,7 +7,16 @@
    care_fe/src/style/careui.css (CARE 3.1). Only `standalone.tsx` imports
    this file; the production stylesheet must never declare these tokens
    (`npm run guard` checks the build). */
+@import "@fontsource-variable/figtree";
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+}
+
+body {
+  background: #f5f8fa;
+}
 
 /* `--primary`, `--ring` and the rest below name CARE's primary scale by its
    theme colours; CARE maps them in its `@theme inline` block (same file). */

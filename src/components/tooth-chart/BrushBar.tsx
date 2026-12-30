@@ -1,95 +1,108 @@
-import { Check, MousePointerClick } from "lucide-react";
-
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useRef } from "react";
 
 import { useToothLabel } from "@/hooks/useToothLabel";
 import { useTranslation } from "@/hooks/useTranslation";
-import type { Brush } from "@/lib/chart";
-import { MARKERS } from "@/lib/markers";
 import { cn } from "@/lib/utils";
+import type { Brush } from "@/lib/chart";
+import { MARKERS, type Marker } from "@/lib/markers";
+
+import { FindingCode } from "./FindingCode";
 
 interface BrushBarProps {
   brush: Brush;
+  available: string[];
   onChange: (brush: Brush) => void;
   /** How many teeth currently carry each finding — shown on the chip. */
   counts: ReadonlyMap<string, number>;
 }
 
 /**
- * The legend, as the tool: Select plus one chip per finding. A single-select
- * toggle group — exactly one brush is active, arrows move between chips, and
- * the chip's swatch is the color the finding paints teeth with.
+ * The legend, as the tool: Select plus one chip per finding. A radiogroup —
+ * exactly one brush is active, arrows move between chips, and the chip's
+ * swatch is the color the finding paints teeth with.
  */
-export function BrushBar({ brush, onChange, counts }: BrushBarProps) {
+export function BrushBar({
+  brush,
+  onChange,
+  counts,
+  available,
+}: BrushBarProps) {
   const { t } = useTranslation();
   const { markerName } = useToothLabel("fdi");
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const options: {
     id: Brush;
     label: string;
-    swatch?: string;
+    marker?: Marker;
     count?: number;
   }[] = [
     { id: "select", label: t("brush_select") },
-    ...MARKERS.map((marker) => ({
-      id: marker.id,
-      label: markerName(marker.id),
-      swatch: marker.stroke,
-      count: counts.get(marker.id),
-    })),
+    ...MARKERS.filter((marker) => available.includes(marker.id)).map(
+      (marker) => ({
+        id: marker.id,
+        label: markerName(marker.id),
+        marker,
+        count: counts.get(marker.id),
+      }),
+    ),
   ];
+  const selectedIndex = Math.max(
+    options.findIndex((option) => option.id === brush),
+    0,
+  );
 
-  // The group moves focus on arrows; the brush follows it.
   const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
     const delta = event.key === "ArrowRight" ? 1 : -1;
-    onChange(options[(index + delta + options.length) % options.length].id);
+    const next = (index + delta + options.length) % options.length;
+    onChange(options[next].id);
+    refs.current[next]?.focus();
   };
 
   return (
-    <ToggleGroup
+    <div
+      role="radiogroup"
       aria-label={t("brush_hint")}
-      value={[brush]}
-      onValueChange={(values) => {
-        // Pressing the active chip again must not clear the brush.
-        const next = options.find((option) => option.id === values[0]);
-        if (next) onChange(next.id);
-      }}
-      spacing={1.5}
-      className="flex-wrap"
+      className="flex flex-wrap items-center gap-1.5"
     >
       {options.map((option, index) => {
         const active = option.id === brush;
         return (
-          <ToggleGroupItem
+          <button
             key={option.id}
-            value={option.id}
+            ref={(element) => {
+              refs.current[index] = element;
+            }}
+            type="button"
+            role="radio"
+            aria-label={option.label}
+            aria-checked={active}
+            tabIndex={index === selectedIndex ? 0 : -1}
+            onClick={() => onChange(option.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className="border-border text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary data-pressed:bg-primary/10 h-8 gap-1.5 rounded-full border px-2.5 text-xs"
-          >
-            {option.swatch ? (
-              <span
-                aria-hidden="true"
-                className="ring-background/60 size-2.5 rounded-full ring-1"
-                style={{ backgroundColor: option.swatch }}
-              />
-            ) : (
-              <MousePointerClick aria-hidden="true" className="size-3.5" />
+            className={cn(
+              "inline-flex min-h-9 items-center gap-1.5 rounded-lg border pr-2.5 pl-2 text-[13px] font-semibold transition-colors",
+              active
+                ? "border-(--dental-accent) bg-(--dental-accent) text-white"
+                : "border-(--dental-line) bg-white hover:border-slate-300 hover:bg-slate-50",
             )}
+          >
+            <FindingCode marker={option.marker} small />
             {option.label}
             {option.count ? (
               <span
                 className={cn(
                   "rounded-full px-1.5 text-[10px] tabular-nums",
-                  active ? "bg-primary/15" : "bg-muted text-muted-foreground",
+                  active ? "bg-white/20" : "bg-gray-100 text-gray-600",
                 )}
               >
                 {option.count}
               </span>
             ) : null}
-            {active && <Check aria-hidden="true" className="size-3" />}
-          </ToggleGroupItem>
+          </button>
         );
       })}
-    </ToggleGroup>
+    </div>
   );
 }

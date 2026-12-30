@@ -1,41 +1,39 @@
 # CARE Dental Chart
 
-Chart a patient's teeth during the visit, right inside a CARE form. CARE Dental Chart adds an interactive odontogram to CARE questionnaires. Dentists and clinicians tap teeth to record caries, fillings, crowns, root canal treatment and other findings. The chart is saved with the patient's record.
+Record a dental examination in a CARE form. Inspect a tooth, mark individual surfaces and add notes for each finding. You can chart permanent, primary or mixed dentition and review the result in the patient's record.
 
-![The dental chart in a CARE form, with caries, fillings, a crown, missing teeth and an extraction marked](https://raw.githubusercontent.com/ohcnetwork/care_dental_fe/care-3.1/docs/screenshots/charting.png)
+![The six optional crown materials on tooth 14 with Zirconia selected and a follow-up note](https://raw.githubusercontent.com/ohcnetwork/care_dental_fe/care-3.1/docs/screenshots/charting.png)
 
-## What you can do
+## Chart a visit
 
-- **Chart all 32 permanent teeth** in the standard dental layout: patient's right on your left, upper and lower arches, four quadrants.
-- **Chart children and mixed dentition.** Switch between _Permanent_, _Mixed_ and _Primary_ to show the 20 primary teeth.
-- **Use the numbering you know.** Switch between FDI (11–48) and Universal (1–32). CARE remembers your choice in that browser.
-- **Mark findings quickly.** Pick a finding, then tap teeth. Drag across teeth to mark several at once, or tap a quadrant name to mark the whole quadrant.
-- **Record more than one finding per tooth.** For example, a tooth can be filled, crowned and root canal treated.
-- **Check your entries as you go.** A summary under the chart lists every finding with its teeth. Remove any one with a single tap, or start over with **Clear all**.
+1. Choose **Permanent**, **Mixed** or **Primary**. The patient's right is on your left. Use **FDI** or **Universal** numbering. Switching changes only the display.
+2. In **Inspect**, select a tooth and choose a finding. Use **Add finding** to record another on the same tooth. You can also mark a tooth without a finding.
+3. Add details or a note, then choose **Done**. The chart updates the form as you work. Submit the form to save it in CARE.
 
-The findings available are **Caries, Filled, Missing, Crown, Root canal treated, Fractured, Mobile** and **Extraction advised**. To mark a tooth without a finding, use **Select**.
+For **Crown**, you can leave the material blank or select **Ceramic**, **Zirconia**, **Metal**, **PFM** (porcelain fused to metal), **Stainless steel** or **Resin / Composite**. Tap the selected material again to clear it. The crown and notes stay in place.
 
-## In the patient's record
+## Record surfaces
 
-After you save the form, the chart appears in the encounter's **Responses**, exactly as you drew it, together with the summary. It is read-only, so it cannot be changed by mistake. It also prints with the rest of the form.
+For **Caries** or **Filled**, tap a surface on the biting view, use the enlarged tooth or choose the surface by name. Each finding keeps its own surfaces. **Clear surfaces** leaves the finding and its notes intact.
 
-![The saved dental chart in the encounter's Responses tab](https://raw.githubusercontent.com/ohcnetwork/care_dental_fe/care-3.1/docs/screenshots/saved-record.png)
+![Tooth 16 with mesial, occlusal and distal caries marked on the enlarged tooth](https://raw.githubusercontent.com/ohcnetwork/care_dental_fe/care-3.1/docs/screenshots/surfaces.png)
 
-## Good to know
+## Work across the chart
 
-- Teeth are always saved with their FDI number. Switching to Universal numbering only changes what you see, never what is saved.
-- The chart works with the keyboard and screen readers. The arrow keys move between teeth, and Space or Enter marks a tooth. Each tooth is read out by name, for example "Upper right first molar, 16, Caries".
+- Use **Paint** to apply a finding to several teeth. Tap individual teeth, drag across them or choose a quadrant. **Undo paint** reverses the last stroke while its entries remain unchanged.
+- Record **Missing**, **Root canal treated**, **Fractured**, **Mobile** or **Extraction advised** alongside other findings. Extraction advice does not place an order.
+- On narrow screens, swipe between sides or use the side buttons. With a keyboard, use the arrow keys to move between teeth and Enter or Space to inspect or paint.
+
+## Review a saved chart
+
+Open **Responses** in the encounter to review the chart. **Findings** groups entries by tooth and shows materials, full surface names and notes. On wide screens, you can scroll the findings while the chart stays in view. Printing includes the full list.
+
+![Read-only chart showing a zirconia crown on tooth 14 and caries and mobility on tooth 16](https://raw.githubusercontent.com/ohcnetwork/care_dental_fe/care-3.1/docs/screenshots/saved-record.png)
 
 ## Getting started
 
-CARE Dental Chart needs CARE 3.1 or later.
+CARE Dental Chart supports CARE 3.1 and later. An administrator can install it from **Apps**. In Studio, add **Group → Dental chart** to an encounter or patient questionnaire. You can require at least one recorded tooth. Crown material remains optional.
 
-1. A CARE administrator installs **CARE Dental Chart** from the Apps page.
-2. Whoever builds your forms opens a questionnaire in the questionnaire editor and adds a question of type **Group → Dental chart**. It works in both encounter and patient questionnaires. They can also require at least one tooth to be charted.
-3. Clinicians fill the form from the patient's encounter as usual.
+For an existing form, select the Dental chart group in Studio, choose **Repair schema** and save to enable the new fields and choices. Finish open drafts before upgrading. Previously submitted responses remain readable. Review older entries when copying or editing them, since CARE skips retired choices. The [schema guide](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/SCHEMA.md) covers compatibility and observation support.
 
-The chart is stored as ordinary CARE questionnaire answers, so no extra server setup is needed.
-
----
-
-For developers: [DEVELOPMENT.md](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/DEVELOPMENT.md) covers setup, building and styling, and [SCHEMA.md](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/SCHEMA.md) describes the saved data. Licensed under MIT.
+[Developer guide](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/DEVELOPMENT.md) · [MIT license](https://github.com/ohcnetwork/care_dental_fe/blob/care-3.1/LICENSE)

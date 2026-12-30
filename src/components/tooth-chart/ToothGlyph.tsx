@@ -1,165 +1,218 @@
-import type { Marker } from "@/lib/markers";
-import type { ToothClass } from "@/lib/teeth";
+import { Fragment, memo, useId } from "react";
 
-export interface ToothGlyphProps {
-  toothClass: ToothClass;
-  /** Central incisors are broader than laterals; `1` is the midline tooth. */
-  position: number;
-  /** Whether the tooth is on the chart at all. */
-  involved: boolean;
-  /** The finding drawn as the tooth's color, when it carries one. */
-  marker?: Marker;
-  /** Findings beyond the first, drawn as dots. */
-  extraMarkers: readonly Marker[];
-  hovered: boolean;
-}
+import { geometryFor } from "@/lib/geometry";
+import { markerById, UNKNOWN_MARKER } from "@/lib/markers";
+import {
+  surfacesFor,
+  supportsSurfaces,
+  type FindingSurfaces,
+  type Surface,
+} from "@/lib/surfaces";
+import type { Tooth } from "@/lib/teeth";
 
-/** Occlusal-view outline per tooth class — what a printed odontogram
- *  draws: molars as broad crowns with a cusp cross, premolars with one
- *  groove, canines pointed, incisors narrow. */
-function Outline({
-  toothClass,
-  position,
-  fill,
-  stroke,
-  className,
-  dashed,
+const SELECTED = "var(--dental-ring)";
+const OUTLINE = "var(--board-edge)";
+
+/** Whole-tooth findings use the outline. Only explicitly recorded surfaces
+ * receive a colored fill, and the two views share the same orientation. */
+export const ToothGlyph = memo(function ToothGlyph({
+  tooth,
+  marks,
+  involved,
+  surfaces,
+  previewSurfaces,
 }: {
-  toothClass: ToothClass;
-  position: number;
-  fill?: string;
-  stroke?: string;
-  /** CARE theme fill and stroke, for a tooth without a finding. */
-  className?: string;
-  dashed: boolean;
+  tooth: Tooth;
+  marks?: readonly string[];
+  involved: boolean;
+  surfaces?: FindingSurfaces;
+  previewSurfaces?: readonly Surface[];
 }) {
-  const common = {
+  const enamel = useId();
+  const { side, occlusal, transform } = geometryFor(tooth);
+  const primary = marks?.length
+    ? (markerById(marks[0]) ?? UNKNOWN_MARKER)
+    : null;
+  const has = (id: string) => marks?.includes(id);
+  const color = (id: string) => markerById(id)!.stroke;
+  const missing = has("missing");
+  const crown = has("crown");
+  const stroke = missing
+    ? "var(--board-gap)"
+    : (primary?.stroke ?? (involved ? SELECTED : OUTLINE));
+  const surfaceFinding = supportsSurfaces(primary?.id);
+  const fill = surfaceFinding
+    ? "#fff"
+    : (primary?.fill ?? (involved ? "var(--dental-soft)" : "#fff"));
+  const enamelEdge = surfaceFinding ? OUTLINE : stroke;
+  const caries = has("caries") ? surfaces?.caries : undefined;
+  const filled = has("filled") ? surfaces?.filled : undefined;
+  const overlap = caries?.some((code) => filled?.includes(code));
+
+  function surfaceInk(code: Surface) {
+    const decayed = caries?.includes(code);
+    const restored = filled?.includes(code);
+    if (decayed && restored) return `url(#${enamel}-both)`;
+    if (decayed) return color("caries");
+    if (restored) return color("filled");
+  }
+
+  const cross = missing || has("extract");
+  const outline = {
     fill,
     stroke,
-    className,
-    strokeWidth: 1.75,
-    strokeDasharray: dashed ? "3 2.5" : undefined,
+    strokeWidth: involved ? 1.5 : 0.95,
+    strokeDasharray: missing ? "3 2" : undefined,
   };
-  switch (toothClass) {
-    case "molar":
-      return (
-        <>
-          <rect x={4} y={4} width={32} height={32} rx={9} {...common} />
-          <path
-            d="M20 9v22M9 20h22"
-            stroke={stroke}
-            className={className}
-            strokeOpacity={0.28}
-            strokeWidth={1.5}
-            strokeLinecap="round"
-          />
-        </>
-      );
-    case "premolar":
-      return (
-        <>
-          <rect x={7} y={5} width={26} height={30} rx={10} {...common} />
-          <path
-            d="M20 11v18"
-            stroke={stroke}
-            className={className}
-            strokeOpacity={0.28}
-            strokeWidth={1.5}
-            strokeLinecap="round"
-          />
-        </>
-      );
-    case "canine":
-      return (
-        <path
-          d="M20 3.5c7 0 12.5 7.5 12.5 16.5S27 36.5 20 36.5 7.5 29 7.5 20 13 3.5 20 3.5Z"
-          {...common}
-        />
-      );
-    default: {
-      const width = position === 1 ? 22 : 18;
-      return (
-        <rect
-          x={20 - width / 2}
-          y={4}
-          width={width}
-          height={32}
-          rx={8}
-          {...common}
-        />
-      );
-    }
-  }
-}
-
-export function ToothGlyph({
-  toothClass,
-  position,
-  involved,
-  marker,
-  extraMarkers,
-  hovered,
-}: ToothGlyphProps) {
-  const missing = marker?.id === "missing";
-  // Findings keep their legend colors; everything else follows CARE's theme.
-  const tone = marker
-    ? undefined
-    : involved
-      ? "fill-primary-100 stroke-primary-600"
-      : hovered
-        ? "fill-primary-50 stroke-primary-400"
-        : "fill-background stroke-strong-border";
 
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className="block h-auto w-full">
-      <Outline
-        toothClass={toothClass}
-        position={position}
-        fill={marker?.fill}
-        stroke={marker?.stroke}
-        className={tone}
-        dashed={missing}
-      />
-      {marker ? (
-        missing ? (
-          <path
-            d="M13 13l14 14M27 13L13 27"
-            stroke={marker.stroke}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-          />
-        ) : (
-          <text
-            x={20}
-            y={extraMarkers.length > 0 ? 21 : 24.5}
-            textAnchor="middle"
-            fontSize={marker.short.length > 1 ? 11 : 13}
-            fontWeight={700}
-            fill={marker.text}
-            style={{ fontFamily: "inherit" }}
-          >
-            {marker.short}
-          </text>
-        )
-      ) : involved ? (
-        <path
-          d="M13.5 20.5l4.5 4.5 9-10"
-          fill="none"
-          className="stroke-primary-700"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ) : null}
-      {extraMarkers.slice(0, 3).map((extra, index, all) => (
-        <circle
-          key={extra.id}
-          cx={20 + (index - (all.length - 1) / 2) * 6}
-          cy={30}
-          r={2.2}
-          fill={extra.stroke}
-        />
-      ))}
-    </svg>
+    <>
+      <svg
+        aria-hidden="true"
+        viewBox={side.viewBox.join(" ")}
+        preserveAspectRatio={
+          tooth.arch === "upper" ? "xMidYMax meet" : "xMidYMin meet"
+        }
+        className="dental-tooth block h-[min(4.25rem,calc(var(--tooth-size)*1.75))] w-full @min-[580px]:h-[calc(var(--tooth-size)*1.75)]"
+      >
+        <defs>
+          <linearGradient id={enamel} x1="0" x2="1" y1="0" y2="0">
+            <stop stopColor={enamelEdge} stopOpacity={0.36} />
+            <stop offset="0.24" stopColor={fill} />
+            <stop offset="0.57" stopColor={fill} />
+            <stop offset="0.85" stopColor={enamelEdge} stopOpacity={0.19} />
+            <stop offset="1" stopColor={enamelEdge} stopOpacity={0.42} />
+          </linearGradient>
+        </defs>
+        <g transform={transform(side.viewBox)}>
+          <g opacity={missing ? 0.45 : 1}>
+            <path d={side.outline} {...outline} />
+            {!missing && (
+              <>
+                <path d={side.outline} fill={`url(#${enamel})`} />
+                <path d={side.pulp.join(" ")} fill="var(--board-pulp)" />
+                <path
+                  d={side.detail.join(" ")}
+                  fill="none"
+                  stroke={enamelEdge}
+                  strokeOpacity={0.58}
+                  strokeWidth={0.7}
+                />
+                {has("rct") && side.rootCanal && (
+                  <path d={side.rootCanal} fill={color("rct")} />
+                )}
+                {crown && side.crown && (
+                  <path
+                    d={side.crown}
+                    fill="#f6af39"
+                    fillOpacity={0.86}
+                    stroke={color("crown")}
+                    strokeWidth={1.6}
+                  />
+                )}
+                {/* Lingual/palatal surfaces are behind the tooth. Incisal
+                    edges use the template's biting-edge path. */}
+                {(["filled", "caries"] as const).map((kind) => {
+                  const codes = kind === "filled" ? filled : caries;
+                  const paths = kind === "filled" ? side.filling : side.caries;
+                  return codes?.map((code) =>
+                    code === "L" || !occlusal.surfaces[code] ? null : (
+                      <path
+                        key={kind + code}
+                        d={paths[code === "I" ? "O" : code]}
+                        fill={color(kind)}
+                      />
+                    ),
+                  );
+                })}
+                {has("fractured") && (
+                  <path
+                    d={side.fracture.join(" ")}
+                    fill="none"
+                    stroke={color("fractured")}
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                  />
+                )}
+              </>
+            )}
+          </g>
+          {cross && (
+            <path
+              d={side.cross}
+              stroke={missing ? "var(--board-gap)" : color("extract")}
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeDasharray={missing ? undefined : "5 4"}
+            />
+          )}
+        </g>
+      </svg>
+      <svg
+        aria-hidden="true"
+        viewBox={occlusal.viewBox.join(" ")}
+        className="dental-tooth mt-0.5 block h-[min(2rem,calc(var(--tooth-size)*0.78))] w-full @min-[580px]:h-[calc(var(--tooth-size)*0.78)]"
+      >
+        {overlap && !missing && (
+          <defs>
+            <linearGradient id={`${enamel}-both`}>
+              <stop offset="0.5" stopColor={color("filled")} />
+              <stop offset="0.5" stopColor={color("caries")} />
+            </linearGradient>
+          </defs>
+        )}
+        <g transform={transform(occlusal.viewBox)} opacity={missing ? 0.5 : 1}>
+          <path d={occlusal.outline.join(" ")} {...outline} />
+          {!missing && (
+            <>
+              <path
+                d={occlusal.detail.join(" ")}
+                fill="none"
+                stroke="#c4cbd4"
+                strokeWidth={0.6}
+              />
+              {surfacesFor(tooth).map((code) => {
+                const preview = previewSurfaces?.includes(code);
+                const ink = surfaceInk(code);
+                return (
+                  <Fragment key={code}>
+                    <path
+                      data-surface={code}
+                      d={occlusal.surfaces[code]}
+                      fill={ink ?? enamelEdge}
+                      fillOpacity={ink ? 0.95 : 0.055}
+                      stroke={enamelEdge}
+                      strokeWidth={0.76}
+                      strokeLinejoin="round"
+                    />
+                    {preview && (
+                      <path
+                        className="print:hidden"
+                        pointerEvents="none"
+                        d={occlusal.surfaces[code]}
+                        fill={ink ? "none" : SELECTED}
+                        fillOpacity={0.48}
+                        stroke={SELECTED}
+                        strokeWidth={1.5}
+                        strokeLinejoin="round"
+                      />
+                    )}
+                  </Fragment>
+                );
+              })}
+              {crown && (
+                <path
+                  d={occlusal.outline.join(" ")}
+                  fill="none"
+                  pointerEvents="none"
+                  stroke={color("crown")}
+                  strokeWidth={2}
+                />
+              )}
+            </>
+          )}
+        </g>
+      </svg>
+    </>
   );
-}
+});
