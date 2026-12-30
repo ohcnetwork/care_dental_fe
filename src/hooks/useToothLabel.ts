@@ -45,7 +45,6 @@ export function useToothLabel(numbering: Numbering) {
     (
       tooth: Tooth,
       entry: ToothChartEntry | undefined,
-      crownStage?: string,
       surfaces?: FindingSurfaces,
     ) => {
       const parts = [toothName(tooth), formatToothNumber(tooth, numbering)];
@@ -54,11 +53,6 @@ export function useToothLabel(numbering: Numbering) {
           entry.marks && entry.marks.length > 0
             ? entry.marks
                 .map((mark) => {
-                  if (
-                    mark === "crown" &&
-                    (crownStage === "preparation" || crownStage === "placement")
-                  )
-                    return t(`crown_${crownStage}`);
                   const codes =
                     supportsSurfaces(mark) && surfaces?.[mark]?.join("");
                   return codes

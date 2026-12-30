@@ -73,15 +73,13 @@ function harness(initial: [string, string?][]) {
   };
 }
 
-test("the original tooth and finding choices remain compatible when adding crown fields", () => {
+test("the five chart questions retain the original tooth and marker choices", () => {
   assert.deepEqual(
     TOOTH_CHART_SCHEMA.map(({ link_id, type }) => [link_id, type]),
     [
       ["tooth", "choice"],
       ["type", "choice"],
-      ["crown_stage", "choice"],
       ["crown_material", "choice"],
-      ["shade_notes", "text"],
       ["finding", "choice"],
       ["surfaces", "choice"],
     ],
@@ -107,7 +105,6 @@ test("the original tooth and finding choices remain compatible when adding crown
     "mobile",
     "extract",
   ]);
-  assert.deepEqual(options("crown_stage"), ["preparation", "placement"]);
   assert.deepEqual(options("surfaces"), ["M", "O", "I", "D", "B", "L"]);
   assert.deepEqual(options("crown_material"), [
     "ceramic",
@@ -214,7 +211,7 @@ test("unavailable surface writes never remove the original plain selection", () 
   assert.deepEqual(rowSurfaces(state.rows[0]), []);
 });
 
-test("notes survive the first finding and crown details stay on their own row", () => {
+test("notes survive the first finding and crown materials stay on their own row", () => {
   const state = harness([["11"]]);
   const crown = state.rows[0];
   updateDetail(crown, "note", "Review in a week");
@@ -228,39 +225,32 @@ test("notes survive the first finding and crown details stay on their own row", 
       state.addRow,
     );
   change("crown");
-  updateDetail(crown, "crown_stage", "preparation");
   updateDetail(crown, "crown_material", "zirconium");
-  updateDetail(crown, "shade_notes", "A2\nMatch adjacent incisor");
   change("caries", "crown");
   const caries = state.rows[1];
   updateDetail(caries, "note", "Monitor");
   assert.equal(rowValue(crown, "note"), "Review in a week");
-  assert.equal(rowValue(crown, "crown_stage"), "preparation");
   assert.equal(rowValue(crown, "crown_material"), "zirconium");
-  assert.equal(rowValue(crown, "shade_notes"), "A2\nMatch adjacent incisor");
   change("caries", "filled");
   assert.equal(state.rows.length, 2);
   assert.equal(rowValue(state.rows[0], "note"), "Monitor");
   const filled = state.rows[1];
   assert.equal(rowValue(filled, "type"), "filled");
-  for (const key of ["note", "crown_stage", "crown_material", "shade_notes"])
+  for (const key of ["note", "crown_material"])
     assert.equal(rowValue(filled, key), undefined);
 });
 
-test("crown details can be updated and cleared without clearing the finding", () => {
+test("changing and clearing the material keeps the crown and its note", () => {
   const [row] = harness([["21", "crown"]]).rows;
-  updateDetail(row, "crown_stage", "preparation");
-  updateDetail(row, "crown_stage", "placement");
-  updateDetail(row, "crown_material", "metal");
-  updateDetail(row, "shade_notes", "A3");
+  updateDetail(row, "crown_material", "ceramic");
   updateDetail(row, "note", "Follow up");
-  assert.deepEqual(row.fields.crown_stage!.response.values, [
-    { type: "string", value: "placement" },
+  updateDetail(row, "crown_material", "metal");
+  assert.deepEqual(row.fields.crown_material!.response.values, [
+    { type: "string", value: "metal" },
   ]);
-  for (const key of ["crown_stage", "crown_material", "shade_notes"] as const) {
-    updateDetail(row, key, "");
-    assert.deepEqual(row.fields[key]!.response.values, []);
-  }
+  updateDetail(row, "crown_material", "");
+  assert.deepEqual(row.fields.crown_material!.response.values, []);
+  assert.equal(row.fields.tooth!.response.note, "Follow up");
   updateDetail(row, "note", "");
   assert.equal(row.fields.tooth!.response.note, "");
   assert.deepEqual(chartEntries([row]), [{ tooth: "21", marks: ["crown"] }]);
@@ -272,18 +262,21 @@ test("detail edits respect saved field availability, choice options and row stat
     ["11", "filled"],
     ["51"],
   ]).rows;
-  row.fields.crown_stage!.disabled = true;
-  row.fields.shade_notes!.hidden = true;
   row.fields.crown_material!.question.answer_option = [{ value: "ceramic" }];
   row.onChange = other.onChange = () => assert.fail("unexpected write");
-  updateDetail(row, "crown_stage", "placement");
-  updateDetail(row, "shade_notes", "A2");
   updateDetail(row, "crown_material", "metal");
-  updateDetail(other, "crown_stage", "placement");
-  row.fields.crown_stage = null;
-  updateDetail(row, "crown_stage", "preparation");
+  updateDetail(other, "crown_material", "metal");
+  row.fields.crown_material!.disabled = true;
+  updateDetail(row, "crown_material", "ceramic");
+  row.fields.crown_material!.disabled = false;
+  row.fields.crown_material!.hidden = true;
+  updateDetail(row, "crown_material", "ceramic");
+  row.fields.crown_material!.hidden = false;
   row.fields.tooth!.disabled = true;
   updateDetail(row, "note", "Read only");
+  updateDetail(row, "crown_material", "ceramic");
+  row.fields.crown_material = null;
+  row.fields.tooth!.disabled = false;
   updateDetail(row, "crown_material", "ceramic");
   legacy.fields.type = null;
   updateDetail(legacy, "note", "Tooth-only note");

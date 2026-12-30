@@ -159,18 +159,13 @@ function FindingLine({
   const options = useCrownOptions();
   const mark = rowValue(row, "type");
   const isCrown = mark === "crown";
-  const stage = isCrown && rowValue(row, "crown_stage");
   const material = isCrown && rowValue(row, "crown_material");
-  const stageName =
-    stage && options.crown_stage.find((item) => item.value === stage)?.label;
-  const label = stageName || (mark ? markerName(mark) : t("selected"));
+  const label = mark ? markerName(mark) : t("selected");
   const marker = mark ? (markerById(mark) ?? UNKNOWN_MARKER) : undefined;
   const note = rowValue(row, "note");
-  const shade = isCrown && rowValue(row, "shade_notes");
   const materialName =
     material &&
-    (options.crown_material.find((item) => item.value === material)?.label ??
-      material);
+    (options.find((item) => item.value === material)?.label ?? material);
   const content = (
     <span
       className="inline-flex items-center gap-1.5 font-semibold"
@@ -193,7 +188,7 @@ function FindingLine({
     <div
       className={cn(
         "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1",
-        (note || shade) && "w-full",
+        note && "w-full",
         !first && "relative",
       )}
     >
@@ -220,11 +215,6 @@ function FindingLine({
         </span>
       )}
       {materialName && <span className="font-medium">· {materialName}</span>}
-      {shade && (
-        <p className="w-full whitespace-pre-wrap">
-          {t("shade_label")} · {shade}
-        </p>
-      )}
       {note && <p className="w-full whitespace-pre-wrap">{note}</p>}
     </div>
   );

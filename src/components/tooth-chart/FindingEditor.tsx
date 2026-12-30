@@ -35,7 +35,7 @@ export function FindingEditor({
   const isCrown = mark === "crown";
   const field = row.fields.surfaces;
   const surfaces = surfaceOptions(field, tooth.fdi, mark);
-  const shade = row.fields.shade_notes;
+  const material = row.fields.crown_material;
   return (
     <div className="grid gap-3 text-[13px] font-semibold @2xl:grid-cols-2">
       {supportsSurfaces(mark) &&
@@ -54,81 +54,57 @@ export function FindingEditor({
             {t("legacy_surface_hint")}
           </p>
         ))}
-      {isCrown &&
-        !row.fields.crown_stage &&
-        !row.fields.crown_material &&
-        !shade && (
-          <p className="text-sm font-normal text-(--dental-secondary)">
-            {t("legacy_crown_hint")}
-          </p>
-        )}
-      {isCrown &&
-        (["crown_stage", "crown_material"] as const).map((key) => {
-          const field = row.fields[key];
-          if (!field || field.hidden) return null;
-          return (
-            <fieldset key={key} disabled={field.disabled} className="min-w-0">
-              <legend className="mb-1.5">{t(key)}</legend>
-              <div className="flex gap-1.5">
-                {options[key].map(({ value, label, shortLabel }) => {
-                  if (
-                    !field.question.answer_option?.some(
-                      (option) => option.value === value,
-                    )
-                  )
-                    return null;
-                  const active = rowValue(row, key) === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={active}
-                      aria-label={label}
-                      onClick={() =>
-                        updateDetail(row, key, active ? "" : value)
-                      }
-                      className={cn(
-                        "flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center font-semibold [overflow-wrap:anywhere] disabled:cursor-default disabled:opacity-70",
-                        active
-                          ? "border-(--dental-ring) bg-(--dental-soft) text-(--dental-accent) ring-1 ring-(--dental-ring) ring-inset"
-                          : "border-slate-300 bg-white text-(--dental-secondary) hover:border-(--dental-ring)",
-                      )}
-                    >
-                      {active && (
-                        <Check
-                          className="hidden size-3.5 shrink-0 @min-[305px]:block"
-                          strokeWidth={2.5}
-                          aria-hidden="true"
-                        />
-                      )}
-                      {shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          );
-        })}
-      {isCrown && shade && !shade.hidden && (
-        <label>
-          {t("shade_notes")}
-          <textarea
-            className={textClass}
-            rows={2}
-            disabled={shade.disabled}
-            placeholder={t("shade_placeholder")}
-            value={rowValue(row, "shade_notes") ?? ""}
-            onChange={(event) =>
-              updateDetail(row, "shade_notes", event.target.value)
-            }
-          />
-        </label>
+      {isCrown && !material && (
+        <p className="text-sm font-normal text-(--dental-secondary)">
+          {t("legacy_crown_hint")}
+        </p>
+      )}
+      {isCrown && material && !material.hidden && (
+        <fieldset disabled={material.disabled} className="min-w-0">
+          <legend className="mb-1.5">{t("crown_material")}</legend>
+          <div className="flex gap-1.5">
+            {options.map(({ value, label }) => {
+              if (
+                !material.question.answer_option?.some(
+                  (option) => option.value === value,
+                )
+              )
+                return null;
+              const active = rowValue(row, "crown_material") === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    updateDetail(row, "crown_material", active ? "" : value)
+                  }
+                  className={cn(
+                    "flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center font-semibold [overflow-wrap:anywhere] disabled:cursor-default disabled:opacity-70",
+                    active
+                      ? "border-(--dental-ring) bg-(--dental-soft) text-(--dental-accent) ring-1 ring-(--dental-ring) ring-inset"
+                      : "border-slate-300 bg-white text-(--dental-secondary) hover:bg-slate-50",
+                  )}
+                >
+                  {active && (
+                    <Check
+                      className="hidden size-3.5 shrink-0 @min-[305px]:block"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
       )}
       <label>
         {t("notes")}
         <textarea
           className={textClass}
-          rows={isCrown || supportsSurfaces(mark) ? 2 : 3}
+          rows={supportsSurfaces(mark) ? 2 : 3}
           disabled={row.fields.tooth?.disabled}
           placeholder={t("note_placeholder")}
           value={rowValue(row, "note") ?? ""}

@@ -166,9 +166,7 @@ test("undo removes only newly selected teeth and empty strokes have no undo", ()
 test("an edited, locked, missing or ambiguous target prevents the entire undo", () => {
   const changes: ((rows: GroupRow[]) => void)[] = [
     (rows) => updateDetail(rows[1], "note", "Review next visit"),
-    (rows) => updateDetail(rows[1], "crown_stage", "preparation"),
     (rows) => updateDetail(rows[1], "crown_material", "ceramic"),
-    (rows) => updateDetail(rows[1], "shade_notes", "A2"),
     (rows) => {
       rows[1].fields.tooth!.disabled = true;
     },

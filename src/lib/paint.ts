@@ -135,9 +135,7 @@ function undoTargets(undo: PaintUndo, rows: readonly GroupRow[]) {
       (row.fields.surfaces?.response.values.length ?? 0) !==
         paintedSurfaces.length ||
       !paintedSurfaces.every((surface, index) => current[index] === surface) ||
-      ["crown_stage", "crown_material", "shade_notes"].some(
-        (key) => row.fields[key]?.response.values.length,
-      )
+      row.fields.crown_material?.response.values.length
     )
       return;
     targets.push({ row, change });

@@ -17,7 +17,6 @@ import {
 import { TEETH, toothByFdi } from "./teeth";
 import { DENTAL_LOINC } from "./terminology";
 
-export const CROWN_STAGES = ["preparation", "placement"] as const;
 export const CROWN_MATERIALS = ["ceramic", "zirconium", "metal"] as const;
 
 // CARE matches saved choice fields by the complete option list. Keep the
@@ -55,15 +54,6 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
   // CARE evaluates enable_when against the root response on submission.
   // Apply finding-specific conditions within each row in the editor and validator.
   {
-    link_id: "crown_stage",
-    text: en.crown_stage,
-    type: "choice",
-    answer_option: CROWN_STAGES.map((value) => ({
-      value,
-      display: en[`crown_${value}`],
-    })),
-  },
-  {
     link_id: "crown_material",
     text: en.crown_material,
     code: DENTAL_LOINC.crown_material,
@@ -73,7 +63,6 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
       display: en[`material_${value}`],
     })),
   },
-  { link_id: "shade_notes", text: en.shade_notes, type: "text" },
   {
     link_id: "finding",
     text: en.physical_finding,
@@ -100,7 +89,7 @@ export const TOOTH_CHART_SCHEMA: readonly GroupQuestionDefinition[] = [
 ];
 
 type Fields = GroupInputProps["fields"];
-type DetailKey = "note" | "crown_stage" | "crown_material" | "shade_notes";
+type DetailKey = "note" | "crown_material";
 
 /** Use the coded field only for observed findings on forms that include it.
  * A row always writes a single marker, never a second copy of the same value. */
@@ -141,21 +130,20 @@ export function updateDetail(row: GroupRow, key: DetailKey, value: string) {
     row.onChange({ tooth: { note: value } });
     return;
   }
-  const field = row.fields[key];
+  const field = row.fields.crown_material;
   if (
     rowValue(row, "type") !== "crown" ||
-    !field ||
+    field?.question.type !== "choice" ||
     field.hidden ||
     field.disabled
   )
     return;
   if (
     value &&
-    field.question.type === "choice" &&
     !field.question.answer_option?.some((option) => option.value === value)
   )
     return;
-  row.onChange({ [key]: stringAnswer(value) });
+  row.onChange({ crown_material: stringAnswer(value) });
 }
 
 export interface SurfaceUpdate {

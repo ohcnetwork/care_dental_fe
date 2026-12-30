@@ -56,22 +56,16 @@ export const validateToothChart: NonNullable<
           continue;
         }
         const value = answers[0].value;
-        const choice = child.type === "choice";
         if (
           answers.length !== 1 ||
           typeof value !== "string" ||
-          (choice &&
-            !child.answer_option?.some((option) => option.value === value))
+          !child.answer_option?.some((option) => option.value === value)
         ) {
-          report(choice ? "error_choice" : "error_text");
+          report("error_choice");
         } else if (key === "finding") {
           if (values.type) report("error_conflicting_markers");
           else values.type = value;
-        } else if (
-          key !== "tooth" &&
-          key !== "type" &&
-          values.type !== "crown"
-        ) {
+        } else if (key === "crown_material" && values.type !== "crown") {
           report("error_crown_only");
         } else values[key] = value;
       }

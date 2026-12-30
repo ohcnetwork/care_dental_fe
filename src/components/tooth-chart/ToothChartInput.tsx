@@ -162,16 +162,13 @@ export default function ToothChartInput({
     setSelection(null);
   };
 
-  const crownStages = new Map<string, string>();
   const surfaces = new Map<string, FindingSurfaces>();
   for (const row of rows) {
     const code = rowValue(row, "tooth");
-    const stage = rowValue(row, "crown_stage");
     const mark = rowValue(row, "type");
     if (code && supportsSurfaces(mark)) {
       surfaces.set(code, { ...surfaces.get(code), [mark]: rowSurfaces(row) });
     }
-    if (code && stage && mark === "crown") crownStages.set(code, stage);
   }
 
   const counts = new Map(
@@ -337,7 +334,6 @@ export default function ToothChartInput({
             <ToothChart
               entries={entries}
               teeth={teeth}
-              crownStages={crownStages}
               surfaces={surfaces}
               canPickSurfaces={canPickSurfaces}
               previewSurfaces={brush ? undefined : selection?.pending}

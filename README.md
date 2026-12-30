@@ -26,10 +26,9 @@ switch sides. Switching sides leaves the recorded findings unchanged.
   select **Pick surfaces** in the panel. Open a recorded finding to toggle
   individual surfaces on the enlarged tooth or by name. **Clear surfaces**
   keeps the finding and its note. A blank surface list means unspecified.
-- **Crown** has an optional current stage (**Preparation** or **Placement**),
-  material (**Ceramic**, **Zirconium** or **Metal**) and shade matching notes.
-  Changing the stage preserves the material and notes. **Done** closes the panel.
-  Edits reach the questionnaire as you make them.
+- For a **Crown**, optionally select **Ceramic**, **Zirconium** or **Metal**.
+  Use **Notes** for other details. Edits reach the questionnaire as you make
+  them. **Done** closes the panel.
 - **Paint** adds the chosen finding to several teeth. Tap individual teeth,
   drag with a mouse or pen, or choose a quadrant label. With **Caries** or
   **Filled**, tapping a single surface adds it to the finding. Dragging across
@@ -51,9 +50,11 @@ In Studio, choose **Group → Dental chart**. The builder can require at least o
 recorded tooth. CARE saves one row per tooth and finding in `sub_results`.
 See [SCHEMA.md](SCHEMA.md) for the fields, validation and an example submission.
 
-Existing charts support general notes immediately. To add the latest fields
-and codes to an older questionnaire, select the Dental chart group in Studio,
-choose **Repair schema** and save. Historical answers stay unchanged.
+Before upgrading forms with **Crown stage** or **Shade matching notes**, finish
+open drafts or copy details you need into **Notes**. After upgrading, select
+the Dental chart group in Studio, choose **Repair schema** and save before
+submitting new responses. Submitted answers remain readable in their original
+responses. The updated form does not import those two fields.
 
 The plugin uses CARE's standard LOINC question codes for tooth identification,
 observed dental findings, tooth surfaces and crown material. Automatic

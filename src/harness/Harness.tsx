@@ -65,14 +65,8 @@ export function Harness() {
           : {}),
         ...(type === "crown"
           ? {
-              crown_stage: { values: [{ type: "string", value: "placement" }] },
               crown_material: {
                 values: [{ type: "string", value: "ceramic" }],
-              },
-              shade_notes: {
-                values: [
-                  { type: "string", value: "A2, matched to adjacent premolar" },
-                ],
               },
             }
           : {}),

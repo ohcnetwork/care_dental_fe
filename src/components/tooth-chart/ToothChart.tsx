@@ -29,7 +29,6 @@ import { ToothButton } from "./ToothButton";
 export interface ToothChartProps {
   entries: readonly ToothChartEntry[];
   teeth: readonly Tooth[];
-  crownStages: ReadonlyMap<string, string>;
   surfaces: ReadonlyMap<string, FindingSurfaces>;
   previewSurfaces?: Surface[];
   canPickSurfaces: boolean;
@@ -103,7 +102,6 @@ function surfaceFromEvent(target: EventTarget) {
 export function ToothChart({
   entries,
   teeth,
-  crownStages,
   surfaces,
   previewSurfaces,
   canPickSurfaces,
@@ -313,7 +311,6 @@ export function ToothChart({
     ? toothDescription(
         captionTooth,
         entryFor(displayed, captionTooth.fdi),
-        crownStages.get(captionTooth.fdi),
         surfaces.get(captionTooth.fdi),
       )
     : readOnly
@@ -419,10 +416,8 @@ export function ToothChart({
                             label={toothDescription(
                               tooth,
                               entry,
-                              crownStages.get(tooth.fdi),
                               surfaces.get(tooth.fdi),
                             )}
-                            crownStage={crownStages.get(tooth.fdi)}
                             surfaces={surfaces.get(tooth.fdi)}
                             previewSurfaces={
                               selected === tooth.fdi

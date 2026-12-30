@@ -15,7 +15,6 @@ export interface ToothButtonProps {
   numbering: Numbering;
   /** Accessible name — name, number and findings. */
   label: string;
-  crownStage?: string;
   surfaces?: FindingSurfaces;
   previewSurfaces?: Surface[];
   pickable: boolean;
@@ -38,7 +37,6 @@ export const ToothButton = memo(function ToothButton({
   entry,
   numbering,
   label,
-  crownStage,
   surfaces,
   previewSurfaces,
   pickable,
@@ -124,7 +122,6 @@ export const ToothButton = memo(function ToothButton({
         tooth={tooth}
         marks={entry?.marks}
         involved={!!entry}
-        crownStage={crownStage}
         surfaces={surfaces}
         previewSurfaces={previewSurfaces}
       />

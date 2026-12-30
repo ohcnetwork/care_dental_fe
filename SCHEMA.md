@@ -28,17 +28,13 @@ except for `surfaces`, which accepts multiple choices.
 | `tooth`          | `choice`      | FDI tooth code, such as `"16"` or `"51"` |
 | `type`           | `choice`      | Treatment or legacy finding identifier   |
 | `finding`        | `choice`      | Observed physical finding identifier     |
-| `crown_stage`    | `choice`      | `preparation` or `placement`             |
 | `crown_material` | `choice`      | `ceramic`, `zirconium` or `metal`        |
-| `shade_notes`    | `text`        | Free text for shade matching             |
 | `surfaces`       | `choice`      | One value per recorded surface, repeats  |
 
-**Crown details** (`crown_stage`, `crown_material`, `shade_notes`) are
-available only on rows with `type = "crown"`. A crown has one
-current stage per tooth in a response. Changing it updates the same row and
-preserves the material, shade matching notes and general notes. The editor and
-validator check the finding within each row because CARE evaluates `enable_when`
-against the root response during submission.
+**Crown material** is optional and only valid for `type = "crown"`. Changing
+or clearing it preserves the note. The editor and validator check the treatment
+within each row because CARE evaluates `enable_when` against the root response
+during submission.
 
 **General notes** use the existing `note` property on the row's `tooth` answer.
 Each finding on a tooth can have a different note. A tooth marked without a
@@ -65,16 +61,16 @@ The [tooth options](src/lib/teeth.ts) include the 32 permanent codes `11`–`18`
 `21`–`28`, `31`–`38`, `41`–`48` and the 20 primary codes `51`–`55`, `61`–`65`,
 `71`–`75`, `81`–`85`.
 
-| Finding identifier | Meaning            |
-| ------------------ | ------------------ |
-| `caries`           | Caries             |
-| `filled`           | Filled             |
-| `missing`          | Missing tooth      |
-| `crown`            | Crown              |
-| `rct`              | Root canal treated |
-| `fractured`        | Fractured          |
-| `mobile`           | Mobile             |
-| `extract`          | Extraction advised |
+| Field on current forms | Saved value | Meaning            |
+| ---------------------- | ----------- | ------------------ |
+| `type`                 | `crown`     | Crown              |
+| `type`                 | `rct`       | Root canal treated |
+| `type`                 | `extract`   | Extraction advised |
+| `finding`              | `caries`    | Caries             |
+| `finding`              | `filled`    | Filled             |
+| `finding`              | `missing`   | Missing tooth      |
+| `finding`              | `fractured` | Fractured          |
+| `finding`              | `mobile`    | Mobile             |
 
 [src/lib/markers.ts](src/lib/markers.ts) defines the finding identifiers.
 `unknown` is reserved for displaying an unfamiliar finding.
@@ -94,12 +90,11 @@ terms in [LOINC Table Core 2.83](https://github.com/rvandewater/sumeds-ontologie
 | `surfaces`       | [32889-8](https://loinc.org/32889-8/) | Surface [Identifier] Tooth         | `M`, `O`, `D` as three answers |
 | `crown_material` | [34048-9](https://loinc.org/34048-9/) | Dental material used/Proposed      | `ceramic`                      |
 
-A row carries at most one marker. On new forms the chart writes `caries`,
-`filled`, `missing`, `fractured` and `mobile` to `finding`. It writes `crown`,
-`rct` and `extract` to the uncoded `type` field. An extraction recommendation
-is a plan, and crown preparation does not establish that a crown is present.
-Crown stage and shade matching notes remain local fields because no precise
-LOINC mapping was identified.
+A row carries at most one marker. **Treatment or other finding** (`type`) is
+the only uncoded question. It covers treatment history and advice. In particular,
+`extract` records a recommendation and provides no evidence of a completed
+extraction. CARE stores these answers in the questionnaire response without
+creating a separate LOINC observation for the treatment.
 
 The original `type` choices remain intact so CARE can bind older forms.
 Forms without `finding` keep writing their markers to `type`. To read data
@@ -144,7 +139,7 @@ An empty chart should produce no observations.
 
 ## Submitted answer example
 
-This parent result in `results` records crown preparation and root canal treatment
+This parent result in `results` records a zirconium crown and root canal treatment
 on tooth 16, a filling on the mesial and occlusal surfaces of tooth 26 and a
 plain selection of tooth 21. The IDs stand in for saved question IDs.
 
@@ -156,15 +151,10 @@ plain selection of tooth 21. The IDs stand in for saved question IDs.
       {
         "question_id": "tooth-id",
         "values": [{ "value": "16" }],
-        "note": "Temporary crown fitted."
+        "note": "Review at next visit."
       },
       { "question_id": "type-id", "values": [{ "value": "crown" }] },
-      { "question_id": "stage-id", "values": [{ "value": "preparation" }] },
-      { "question_id": "material-id", "values": [{ "value": "zirconium" }] },
-      {
-        "question_id": "shade-id",
-        "values": [{ "value": "A2, match adjacent premolar" }]
-      }
+      { "question_id": "material-id", "values": [{ "value": "zirconium" }] }
     ],
     [
       { "question_id": "tooth-id", "values": [{ "value": "16" }] },
@@ -190,12 +180,11 @@ The parent has no custom chart value. CARE serializes a frontend entry such as
 
 CARE calls [validateToothChart](src/lib/validate.ts) for enabled, compatible groups.
 It checks answer counts, choices against the saved `answer_option` lists,
-text notes and the restriction on crown fields. Surfaces must be distinct and
-valid for the tooth and finding. Repeating a tooth and finding
-pair, including a plain selection, produces a group error. Two crown stages
-or different surfaces of the same finding on separate rows for one tooth count
-as a duplicate. Field errors identify
-the child question and row path. CARE checks required fields and rows.
+text notes and the restriction on crown material. Surfaces must be distinct
+and valid for the tooth and finding. Repeating a tooth and finding pair,
+including a plain selection, produces a group error even when the material or
+surfaces differ. Field errors identify the child question and row path.
+CARE checks required fields and rows.
 
 ## Presentation and compatibility
 
@@ -210,3 +199,9 @@ selections. To update the fields and codes, open the group in Studio, choose
 **Repair schema** and save. CARE preserves matching IDs where possible and
 leaves historical answers unchanged. Without the plugin, CARE renders the
 ordinary child questions.
+
+Forms that still contain `crown_stage` or `shade_notes` require **Repair schema**
+before CARE will accept a new submission. Finish outstanding drafts or copy
+needed details into **Notes** before upgrading. The original submitted responses
+retain those answers in CARE's standard group view. Restoring drafts, editing
+or copying responses into the updated form skips the two retired fields.

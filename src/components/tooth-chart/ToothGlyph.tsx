@@ -19,14 +19,12 @@ export const ToothGlyph = memo(function ToothGlyph({
   tooth,
   marks,
   involved,
-  crownStage,
   surfaces,
   previewSurfaces,
 }: {
   tooth: Tooth;
   marks?: readonly string[];
   involved: boolean;
-  crownStage?: string;
   surfaces?: FindingSurfaces;
   previewSurfaces?: readonly Surface[];
 }) {
@@ -39,7 +37,6 @@ export const ToothGlyph = memo(function ToothGlyph({
   const color = (id: string) => markerById(id)!.stroke;
   const missing = has("missing");
   const crown = has("crown");
-  const preparing = crownStage === "preparation";
   const stroke = missing
     ? "var(--board-gap)"
     : (primary?.stroke ?? (involved ? SELECTED : OUTLINE));
@@ -108,12 +105,9 @@ export const ToothGlyph = memo(function ToothGlyph({
                   <path
                     d={side.crown}
                     fill="#f6af39"
-                    fillOpacity={
-                      preparing ? 0.14 : crownStage === "placement" ? 0.86 : 0.4
-                    }
+                    fillOpacity={0.86}
                     stroke={color("crown")}
                     strokeWidth={1.6}
-                    strokeDasharray={preparing ? "3 2" : undefined}
                   />
                 )}
                 {/* Lingual/palatal surfaces are behind the tooth. Incisal
@@ -213,7 +207,6 @@ export const ToothGlyph = memo(function ToothGlyph({
                   pointerEvents="none"
                   stroke={color("crown")}
                   strokeWidth={2}
-                  strokeDasharray={preparing ? "3 2" : undefined}
                 />
               )}
             </>
