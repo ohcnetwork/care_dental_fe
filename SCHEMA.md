@@ -77,6 +77,9 @@ The [tooth options](src/lib/teeth.ts) include the 32 permanent codes `11`–`18`
 
 ## LOINC and observations
 
+See the [proposed storage design](docs/treatment-storage.md) for coded findings,
+procedure history and recommendations. The fields below describe the current plugin.
+
 The [question codes](src/lib/terminology.ts) use CARE's default
 [observation value set](https://github.com/ohcnetwork/care/blob/41c77bcb2ca88838ae431706aa8a926ef31d0746/care/emr/resources/observation/valueset.py#L5-L14).
 Each code is stored on the child question in `Question.code`, with system

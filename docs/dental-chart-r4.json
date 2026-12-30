@@ -1,0 +1,404 @@
+{
+  "resourceType": "Bundle",
+  "id": "example-dental-chart",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:e72db534-72f2-5d17-bea9-30f24b249f2d",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "example-patient"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:6ec9fbc8-e94f-519c-99f3-bf80dfa3f7c2",
+      "resource": {
+        "resourceType": "Questionnaire",
+        "id": "example-questionnaire",
+        "url": "https://example.org/fhir/Questionnaire/dental-storage-example",
+        "version": "1.0",
+        "status": "active",
+        "experimental": true,
+        "subjectType": ["Patient"],
+        "title": "Dental chart teaching example for two teeth",
+        "item": [
+          {
+            "linkId": "dental",
+            "text": "Dental chart entry",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "tooth",
+                "text": "Tooth",
+                "type": "choice",
+                "code": [
+                  {
+                    "system": "http://loinc.org",
+                    "code": "32884-9",
+                    "display": "Identification {Tooth}"
+                  }
+                ],
+                "required": true,
+                "answerOption": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "865995000",
+                      "display": "Structure of permanent maxillary right first molar tooth"
+                    }
+                  },
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "866006002",
+                      "display": "Structure of permanent mandibular left first molar tooth"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "finding",
+                "text": "Observed finding",
+                "type": "choice",
+                "code": [
+                  {
+                    "system": "http://loinc.org",
+                    "code": "32478-0",
+                    "display": "Physical findings of Teeth and gum"
+                  }
+                ],
+                "answerOption": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "278552004",
+                      "display": "Dental crown present"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "crown_material",
+                "text": "Crown material",
+                "type": "choice",
+                "code": [
+                  {
+                    "system": "http://loinc.org",
+                    "code": "34048-9",
+                    "display": "Dental material used/Proposed"
+                  }
+                ],
+                "answerOption": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "256490000",
+                      "display": "Dental ceramic crown material"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "procedure_history",
+                "text": "Prior dental procedure",
+                "type": "choice",
+                "code": [
+                  {
+                    "system": "http://loinc.org",
+                    "code": "32880-7",
+                    "display": "History of Dental procedure"
+                  }
+                ],
+                "answerOption": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "1264277001",
+                      "display": "Treatment of root canal of tooth"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "recommendation",
+                "text": "Procedure recommended for consideration",
+                "type": "choice",
+                "answerOption": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "55162003",
+                      "display": "Tooth extraction"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:fd799fa2-d2bf-51e6-8d4b-3507a291b97c",
+      "resource": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "example-response",
+        "questionnaire": "https://example.org/fhir/Questionnaire/dental-storage-example|1.0",
+        "status": "completed",
+        "subject": {
+          "reference": "urn:uuid:e72db534-72f2-5d17-bea9-30f24b249f2d"
+        },
+        "authored": "2025-07-03T10:00:00+05:30",
+        "item": [
+          {
+            "linkId": "dental",
+            "item": [
+              {
+                "linkId": "tooth",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "865995000",
+                      "display": "Structure of permanent maxillary right first molar tooth"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "finding",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "278552004",
+                      "display": "Dental crown present"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "crown_material",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "256490000",
+                      "display": "Dental ceramic crown material"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "dental",
+            "item": [
+              {
+                "linkId": "tooth",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "865995000",
+                      "display": "Structure of permanent maxillary right first molar tooth"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "procedure_history",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "1264277001",
+                      "display": "Treatment of root canal of tooth"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "dental",
+            "item": [
+              {
+                "linkId": "tooth",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "866006002",
+                      "display": "Structure of permanent mandibular left first molar tooth"
+                    }
+                  }
+                ]
+              },
+              {
+                "linkId": "recommendation",
+                "answer": [
+                  {
+                    "valueCoding": {
+                      "system": "http://snomed.info/sct",
+                      "code": "55162003",
+                      "display": "Tooth extraction"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a8a5e57a-d913-53c0-ae0a-85f3e99bf60c",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "example-crown",
+        "status": "final",
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "32478-0",
+              "display": "Physical findings of Teeth and gum"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:e72db534-72f2-5d17-bea9-30f24b249f2d"
+        },
+        "effectiveDateTime": "2025-07-03T10:00:00+05:30",
+        "bodySite": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "865995000",
+              "display": "Structure of permanent maxillary right first molar tooth"
+            }
+          ]
+        },
+        "valueCodeableConcept": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "278552004",
+              "display": "Dental crown present"
+            }
+          ]
+        },
+        "component": [
+          {
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "34048-9",
+                  "display": "Dental material used/Proposed"
+                }
+              ]
+            },
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "256490000",
+                  "display": "Dental ceramic crown material"
+                }
+              ]
+            }
+          }
+        ],
+        "derivedFrom": [
+          {
+            "reference": "urn:uuid:fd799fa2-d2bf-51e6-8d4b-3507a291b97c"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:26595976-7d75-560d-8250-37113911bfea",
+      "resource": {
+        "resourceType": "Procedure",
+        "id": "example-past-root-canal",
+        "status": "completed",
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "1264277001",
+              "display": "Treatment of root canal of tooth"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:e72db534-72f2-5d17-bea9-30f24b249f2d"
+        },
+        "bodySite": [
+          {
+            "coding": [
+              {
+                "system": "http://snomed.info/sct",
+                "code": "865995000",
+                "display": "Structure of permanent maxillary right first molar tooth"
+              }
+            ]
+          }
+        ],
+        "asserter": {
+          "reference": "urn:uuid:e72db534-72f2-5d17-bea9-30f24b249f2d"
+        },
+        "note": [
+          {
+            "text": "Prior root canal treatment reported by the patient. Date and provider unknown."
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:00cf339f-a256-5f58-a37c-6512aaaabd03",
+      "resource": {
+        "resourceType": "ServiceRequest",
+        "id": "example-proposal",
+        "status": "draft",
+        "intent": "proposal",
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "55162003",
+              "display": "Tooth extraction"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "urn:uuid:e72db534-72f2-5d17-bea9-30f24b249f2d"
+        },
+        "bodySite": [
+          {
+            "coding": [
+              {
+                "system": "http://snomed.info/sct",
+                "code": "866006002",
+                "display": "Structure of permanent mandibular left first molar tooth"
+              }
+            ]
+          }
+        ],
+        "supportingInfo": [
+          {
+            "reference": "urn:uuid:fd799fa2-d2bf-51e6-8d4b-3507a291b97c"
+          }
+        ],
+        "note": [
+          {
+            "text": "Recommendation pending review. No authorization to perform the extraction."
+          }
+        ]
+      }
+    }
+  ]
+}
